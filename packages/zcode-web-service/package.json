@@ -1,0 +1,49 @@
+{
+  "name": "zcode-web-service",
+  "version": "0.4.0",
+  "description": "把 ZCode 能力封装成 HTTP + SSE Web 服务（对齐 dsh-web-service 接口面）：launchd 常驻、远程可访问，覆盖会话/流式/OpenAI 兼容/工作区/模型/文件/技能/提问桥/密钥管理",
+  "license": "MIT",
+  "type": "module",
+  "main": "server/service.mjs",
+  "bin": {
+    "zcode-web-service": "server/service.mjs",
+    "zcode-onenat": "server/onenat-cli.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "zcode",
+    "sse",
+    "web-service",
+    "http-api",
+    "openai-compatible",
+    "agent"
+  ],
+  "files": [
+    "server",
+    "scripts",
+    "launchd",
+    "skills",
+    "vendor",
+    "README.md",
+    "CHANGELOG.md",
+    "SKILL.md",
+    "package.json"
+  ],
+  "author": {
+    "name": "toddpan"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/toddpan/zcode-web-service.git"
+  },
+  "bugs": {
+    "url": "https://github.com/toddpan/zcode-web-service/issues"
+  },
+  "homepage": "https://github.com/toddpan/zcode-web-service#readme",
+  "scripts": {
+    "test": "node --test",
+    "test:contract": "node test/contract/run.mjs --target ."
+  }
+}

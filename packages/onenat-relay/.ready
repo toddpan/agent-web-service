@@ -1,0 +1,1 @@
+{ "name": "onenat-relay", "version": "0.1.0", "readyAt": "2026-12-16T14:28:43Z", "verifiedBy": "main session — npm test 43/43 on node v26.7.0 & v24.16.0; node --check src/* ok; index exports 22", "sharedKeysAdapter": "packages/web-service-shared/src/relay-keys.mjs (createRelayKeyProvider)" }

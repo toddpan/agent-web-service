@@ -1,0 +1,66 @@
+{
+  "name": "agent-web-service",
+  "version": "0.1.0",
+  "description": "把 agent 宿主（ZCode / Claude Code / Codex / DSH）开放为同一套 HTTP + SSE API 的 *-web-service 插件家族统一项目（伞包：统一启动器 CLI + 契约套件 + 共享模块 + 各插件包）",
+  "type": "module",
+  "license": "MIT",
+  "private": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "agent",
+    "zcode",
+    "claude-code",
+    "codex",
+    "dsh",
+    "web-service",
+    "http-api",
+    "sse",
+    "openai-compatible",
+    "monorepo"
+  ],
+  "workspaces": [
+    "packages/zcode-web-service",
+    "packages/claude-code-web-service",
+    "packages/codex-web-service",
+    "packages/web-service-contract",
+    "packages/onenat-relay",
+    "packages/web-service-shared"
+  ],
+  "dependencies": {
+    "zcode-web-service": "0.4.0",
+    "claude-code-web-service": "0.3.0",
+    "codex-web-service": "0.1.0"
+  },
+  "bin": {
+    "agent-web-service": "bin/agent-web-service.mjs"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "docs/INTERFACE-CONTRACT.md",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "engines": "node bin/agent-web-service.mjs engines",
+    "test": "node scripts/test-all.mjs",
+    "test:contract": "node scripts/contract-all.mjs",
+    "check": "node scripts/check-sync.mjs",
+    "sync": "node scripts/sync-all.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/toddpan/agent-web-service.git"
+  },
+  "bugs": {
+    "url": "https://github.com/toddpan/agent-web-service/issues"
+  },
+  "homepage": "https://github.com/toddpan/agent-web-service#readme",
+  "author": {
+    "name": "toddpan"
+  }
+}

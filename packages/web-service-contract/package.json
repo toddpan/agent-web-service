@@ -1,0 +1,10 @@
+{
+  "name": "web-service-contract",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "description": "接口契约一致性套件：以 dsh-web-service@0.10.4 为基准，逐条校验 *-web-service 家族插件的路由、信封与形状契约",
+  "engines": {
+    "node": ">=18"
+  }
+}

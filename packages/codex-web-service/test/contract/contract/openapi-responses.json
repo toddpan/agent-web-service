@@ -1,0 +1,355 @@
+{
+  "meta": {
+    "source": "web-service-contract 0.1.1（基准：zcode-web-service 0.4.0 与 claude-code-web-service 0.3.0 对齐后的声明）",
+    "note": "家族路由在 GET /openapi.json 里必须声明的响应码集合（逐条相等）。路径参数归一为 {}。共享路由（/model-config/*、/sessions/{id}/system-prompt、/onenat-relay/*）的声明由共享模块生成，天然一致；其余由宿主实现，靠本表防止文档漂移。hostSpecific 列出确属宿主能力差异、允许各不相同的操作。",
+    "hostSpecific": {
+      "PUT /models/default": "zcode：协议未暴露全局默认模型 → 400/501；claude-code：写 config.defaultModel → 200/400",
+      "GET /sessions/{}/app-registration": "zcode 实现（APP 任务索引登记）；claude-code 无对应能力 → 恒 501",
+      "PUT /sessions/{}/app-registration": "同上",
+      "DELETE /sessions/{}/app-registration": "同上",
+      "POST /sessions/{}/goal": "zcode 有 goal 运行时（201/400/409）；claude-code 无 → 400/501 SERVICE_UNAVAILABLE",
+      "PUT /sessions/{}/goal": "同上（zcode 200/400/404/409）"
+    }
+  },
+  "operations": {
+    "DELETE /api-keys/{}": [
+      "200"
+    ],
+    "DELETE /fs/remove": [
+      "200",
+      "400",
+      "403",
+      "404"
+    ],
+    "DELETE /sessions/{}": [
+      "200"
+    ],
+    "DELETE /sessions/{}/files/resumable/{}": [
+      "200"
+    ],
+    "DELETE /skills/{}": [
+      "200"
+    ],
+    "DELETE /workspaces/{}": [
+      "200"
+    ],
+    "GET /api-keys": [
+      "200",
+      "401"
+    ],
+    "GET /api-keys/auth": [
+      "200"
+    ],
+    "GET /api-keys/port": [
+      "200"
+    ],
+    "GET /api-keys/service": [
+      "200"
+    ],
+    "GET /api-keys/service/free-port": [
+      "200"
+    ],
+    "GET /fs/download": [
+      "200",
+      "400",
+      "404"
+    ],
+    "GET /fs/list": [
+      "200",
+      "400"
+    ],
+    "GET /healthz": [
+      "200"
+    ],
+    "GET /model-config/inspect": [
+      "200",
+      "501",
+      "503"
+    ],
+    "GET /model-config/native/inspect": [
+      "501"
+    ],
+    "GET /model-config/node/inspect": [
+      "503"
+    ],
+    "GET /models": [
+      "200"
+    ],
+    "GET /models/default": [
+      "200"
+    ],
+    "GET /onenat-relay": [
+      "200",
+      "400"
+    ],
+    "GET /onenat-relay/client/logs": [
+      "200",
+      "400"
+    ],
+    "GET /onenat-relay/client/update": [
+      "200",
+      "400"
+    ],
+    "GET /onenat-relay/local-token": [
+      "200",
+      "403"
+    ],
+    "GET /ping": [
+      "200"
+    ],
+    "GET /plugins": [
+      "200"
+    ],
+    "GET /presets": [
+      "200"
+    ],
+    "GET /providers": [
+      "200"
+    ],
+    "GET /questions": [
+      "200"
+    ],
+    "GET /sessions": [
+      "200"
+    ],
+    "GET /sessions/{}": [
+      "200",
+      "404"
+    ],
+    "GET /sessions/{}/events": [
+      "200"
+    ],
+    "GET /sessions/{}/files": [
+      "200"
+    ],
+    "GET /sessions/{}/files/download": [
+      "200"
+    ],
+    "GET /sessions/{}/files/resumable/{}": [
+      "200"
+    ],
+    "GET /sessions/{}/goal": [
+      "200",
+      "409"
+    ],
+    "GET /sessions/{}/history": [
+      "200"
+    ],
+    "GET /sessions/{}/permission": [
+      "200"
+    ],
+    "GET /sessions/{}/plan": [
+      "200",
+      "409"
+    ],
+    "GET /sessions/{}/questions": [
+      "200"
+    ],
+    "GET /sessions/{}/skills": [
+      "200"
+    ],
+    "GET /sessions/{}/stats": [
+      "200"
+    ],
+    "GET /sessions/{}/system-prompt": [
+      "200"
+    ],
+    "GET /sessions/{}/todos": [
+      "200"
+    ],
+    "GET /settings": [
+      "200"
+    ],
+    "GET /settings/api-keys": [
+      "200"
+    ],
+    "GET /skills": [
+      "200"
+    ],
+    "GET /skills/{}": [
+      "200",
+      "404"
+    ],
+    "GET /skills/{}/archive": [
+      "200"
+    ],
+    "GET /skills/{}/body": [
+      "200"
+    ],
+    "GET /system/status": [
+      "200"
+    ],
+    "GET /system/updates": [
+      "200"
+    ],
+    "GET /workspaces": [
+      "200"
+    ],
+    "GET /workspaces/{}": [
+      "200",
+      "404"
+    ],
+    "GET /workspaces/{}/sessions": [
+      "200"
+    ],
+    "PATCH /api-keys/{}": [
+      "200"
+    ],
+    "PATCH /settings/{}": [
+      "200"
+    ],
+    "POST /api-keys": [
+      "201"
+    ],
+    "POST /api-keys/service/start": [
+      "501"
+    ],
+    "POST /api-keys/service/stop": [
+      "501"
+    ],
+    "POST /api-keys/{}/reveal": [
+      "200"
+    ],
+    "POST /api-keys/{}/revoke": [
+      "200"
+    ],
+    "POST /api-keys/{}/rotate": [
+      "200"
+    ],
+    "POST /chat/completions": [
+      "200",
+      "400"
+    ],
+    "POST /fs/mkdir": [
+      "200",
+      "400",
+      "409"
+    ],
+    "POST /fs/upload": [
+      "200",
+      "400",
+      "413"
+    ],
+    "POST /model-config/apply": [
+      "501"
+    ],
+    "POST /model-config/node/apply": [
+      "503"
+    ],
+    "POST /model-config/node/preview": [
+      "503"
+    ],
+    "POST /model-config/node/rollback": [
+      "503"
+    ],
+    "POST /model-config/preview": [
+      "501"
+    ],
+    "POST /model-config/rollback": [
+      "501"
+    ],
+    "POST /onenat-relay/client/install": [
+      "200",
+      "400"
+    ],
+    "POST /onenat-relay/client/upgrade": [
+      "200",
+      "400"
+    ],
+    "POST /onenat-relay/device/cancel": [
+      "200",
+      "400"
+    ],
+    "POST /onenat-relay/device/start": [
+      "200",
+      "400"
+    ],
+    "POST /onenat-relay/start": [
+      "200",
+      "400"
+    ],
+    "POST /onenat-relay/stop": [
+      "200",
+      "400"
+    ],
+    "POST /onenat-relay/unbind": [
+      "200",
+      "400"
+    ],
+    "POST /sessions": [
+      "201",
+      "400"
+    ],
+    "POST /sessions/{}/answers": [
+      "200",
+      "404",
+      "409"
+    ],
+    "POST /sessions/{}/cancel": [
+      "200"
+    ],
+    "POST /sessions/{}/compact": [
+      "200",
+      "409"
+    ],
+    "POST /sessions/{}/files": [
+      "200"
+    ],
+    "POST /sessions/{}/files/resumable": [
+      "200"
+    ],
+    "POST /sessions/{}/files/resumable/{}/complete": [
+      "200",
+      "409"
+    ],
+    "POST /sessions/{}/prompt": [
+      "200",
+      "400"
+    ],
+    "POST /sessions/{}/prompt-stream": [
+      "200"
+    ],
+    "POST /skills": [
+      "200"
+    ],
+    "POST /workspaces": [
+      "200",
+      "201"
+    ],
+    "PUT /api-keys/auth": [
+      "200"
+    ],
+    "PUT /api-keys/port": [
+      "200",
+      "400",
+      "500",
+      "501"
+    ],
+    "PUT /sessions/{}": [
+      "200"
+    ],
+    "PUT /sessions/{}/files/resumable/{}": [
+      "200",
+      "409"
+    ],
+    "PUT /sessions/{}/permission": [
+      "200"
+    ],
+    "PUT /sessions/{}/plan": [
+      "200",
+      "400",
+      "409"
+    ],
+    "PUT /sessions/{}/system-prompt": [
+      "200",
+      "400",
+      "500"
+    ],
+    "PUT /skills/{}": [
+      "200"
+    ],
+    "PUT /workspaces/{}": [
+      "200"
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+# dependencies
+node_modules/
+
+# macOS
+.DS_Store
+
+# 发布产物
+*.tgz
+
+# 日志
+*.log
+
+# 本地缓存
+.cache/

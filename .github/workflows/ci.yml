@@ -1,0 +1,26 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - name: 使用 Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      # 全程离线：零外部依赖，workspace 软链即可
+      - name: npm install
+        run: npm install
+      - name: 漂移校验（共享模块 + 契约快照）
+        run: npm run check
+      - name: 测试（根 + 各 workspace 包，全部离线）
+        run: npm test

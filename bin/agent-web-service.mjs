@@ -1,0 +1,248 @@
+#!/usr/bin/env node
+// agent-web-service — *-web-service 插件家族统一启动器（薄壳）
+//
+// 所有子命令都只是「找到对应插件包的入口文件并转调」，自身不实现任何业务逻辑：
+//   engines  —— 展示 lib/engines.mjs 的引擎表（只读探测 agent CLI --version）
+//   start    —— spawn <包>/server/service.mjs（stdio 继承，信号转发，退出码跟随）
+//   status   —— 读数据目录 config.json 的端口，GET /healthz（2 秒超时）
+//   onenat   —— 转调 <包>/server/onenat-cli.mjs（stdio 继承，支持交互式设备码登录）
+//   contract —— 转调 scripts/contract-all.mjs
+//   check    —— 转调 scripts/check-sync.mjs
+//   sync     —— 转调 scripts/sync-all.mjs
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import {
+  ENGINES,
+  KIND_DSH_PLUGIN,
+  PROJECT_ROOT,
+  cliEngines,
+  defaultEngine,
+  detectAgentCli,
+  engineById,
+  engineDataDir,
+  installedPackage,
+  umbrellaVersion,
+} from '../lib/engines.mjs'
+
+const HELP = `agent-web-service <command> — *-web-service 插件家族统一启动器
+
+命令：
+  engines                                 列出家族引擎：引擎 id、宿主、npm 包与已安装版本、agent CLI 是否
+                                          检测到（版本）、默认端口、数据目录、onenat CLI
+  start [--engine <id>] [service 参数…]    启动某个引擎的 Web 服务；缺省 --engine 时选第一个检测到
+                                          agent CLI 的引擎；--engine 之后的其余参数原样透传给该包的
+                                          server/service.mjs（如 --port 3081 --data-dir … --config …）
+  status [--engine <id>]                  对本机各引擎已运行的服务做健康检查（读数据目录 config.json
+                                          的端口，GET /healthz）
+  onenat <engine> <login|status|logout|logs> […]   转调该包的 <engine>-onenat CLI（stdio 继承，
+                                          支持交互式设备码登录）
+  contract [--target <dir>]               跑契约一致性套件；缺省对 packages/ 下每个 CLI 型包各跑一遍，
+                                          汇总通过/失败数
+  check                                   共享模块漂移 + 契约快照漂移校验（= scripts/check-sync.mjs）
+  sync                                    重新分发共享模块与契约快照到各包（= scripts/sync-all.mjs）
+  version | help
+
+退出码约定：未知引擎 2；引擎已知但包未安装 1；其余跟随被转调的子进程。
+`
+
+function fail(msg, code) {
+  console.error(msg)
+  process.exit(code)
+}
+
+/** 打印引擎一览（只读信息 + 只读 --version 探测） */
+function cmdEngines() {
+  console.log(`agent-web-service 引擎一览（${ENGINES.length} 个）`)
+  console.log('')
+  for (const engine of ENGINES) {
+    const kindLabel = engine.kind === 'dsh-plugin' ? 'DSH 插件形态 · 不在本启动器内托管' : 'CLI 型插件'
+    console.log(`■ ${engine.id} — ${engine.host}（${kindLabel}）`)
+    const installed = installedPackage(engine)
+    const installedLabel = installed ? `已安装 ${installed.version}` : '未安装（npm install 后可用，或全局安装 agent-web-service 时随依赖就位）'
+    console.log(`  npm 包：${engine.pkg}（${installedLabel}）`)
+    if (engine.kind === 'dsh-plugin') {
+      console.log(`  安装方式：${engine.notes}`)
+      console.log('  数据目录 / 默认端口：由 DSH 宿主管理（服务端口与监听地址在 DSH 设置页配置）')
+      console.log(`  oneNat CLI：${engine.onenatCli}（由 DSH 插件提供，装进 DSH 后可用）`)
+      console.log('')
+      continue
+    }
+    const det = detectAgentCli(engine)
+    if (det.found) {
+      const via = det.via === 'app' ? 'APP 内置' : 'PATH'
+      console.log(`  agent CLI：✓ ${det.path}${det.version ? `（--version → ${det.version}）` : '（--version 未返回版本）'}〔${via}〕`)
+    } else {
+      console.log(`  agent CLI：未检测到（PATH 上无 ${engine.detect.binName}${engine.detect.appPath ? `，且 ${engine.detect.appPath} 不存在` : ''}）`)
+    }
+    console.log(`  默认端口：${engine.defaultPort ?? '待确认'}${engine.notes ? `（${engine.notes}）` : ''}`)
+    console.log(`  数据目录：${engineDataDir(engine)}`)
+    console.log(`  oneNat CLI：${engine.onenatCli}`)
+    console.log('')
+  }
+}
+
+/** start [--engine <id>] [透传参数…] */
+function cmdStart(argv) {
+  let engine
+  let rest = argv
+  if (argv[0] === '--engine' || argv[0]?.startsWith('--engine=')) {
+    const inline = argv[0].startsWith('--engine=')
+    const id = inline ? argv[0].slice('--engine='.length) : argv[1]
+    rest = inline ? argv.slice(1) : argv.slice(2)
+    if (!id) fail('错误：--engine 需要一个引擎 id（见 agent-web-service engines）', 2)
+    engine = engineById(id)
+  } else {
+    engine = defaultEngine()
+    if (!engine) {
+      fail('错误：未检测到任何 agent CLI（zcode / claude / codex），无法选择缺省引擎；请用 --engine <id> 显式指定', 1)
+    }
+  }
+  if (!engine) {
+    fail(`错误：未知引擎。可用引擎：${ENGINES.map(e => e.id).join('、')}（dsh 为插件形态，不能 start）`, 2)
+  }
+  if (engine.kind === 'dsh-plugin') {
+    fail([
+      `错误：${engine.id} 不是独立 CLI 型服务，不能由本启动器启动。`,
+      `${engine.pkg} 是装进 DSH（DeepSeek Harness）宿主的插件形态：`,
+      '  dsh plugin --profile web add https://github.com/toddpan/dsh-webapi/releases/latest/download/dsh-web-service.tgz',
+      '安装与配置详见 packages/dsh-web-service/INSTALL.md（合并项目内）或该插件仓库的 README。',
+    ].join('\n'), 1)
+  }
+  const pkg = installedPackage(engine)
+  if (!pkg) {
+    fail(`错误：${engine.pkg} 未安装。请在合并项目根目录执行 npm install（workspace 软链），或全局安装 agent-web-service。`, 1)
+  }
+  const servicePath = path.join(pkg.dir, 'server', 'service.mjs')
+  if (!existsSync(servicePath)) {
+    fail(`错误：${engine.pkg} 缺少 server/service.mjs，安装可能不完整（${pkg.dir}）`, 1)
+  }
+
+  const child = spawn(process.execPath, [servicePath, ...rest], { stdio: 'inherit' })
+  // 信号转发：本进程只是薄壳，把 SIGINT/SIGTERM 原样转给子进程，退出码跟随子进程
+  for (const sig of ['SIGINT', 'SIGTERM']) {
+    process.on(sig, () => {
+      try { child.kill(sig) } catch { /* 子进程可能已退出 */ }
+    })
+  }
+  child.on('exit', (code, signal) => {
+    process.exit(code === null ? 1 : code)
+  })
+  child.on('error', (e) => {
+    fail(`错误：无法启动 ${engine.pkg} 的服务进程：${e.message}`, 1)
+  })
+}
+
+/** status [--engine <id>]：只读探测 /healthz */
+async function cmdStatus(argv) {
+  let only = null
+  if (argv[0] === '--engine' || argv[0]?.startsWith('--engine=')) {
+    only = argv[0].startsWith('--engine=') ? argv[0].slice('--engine='.length) : argv[1]
+    if (!engineById(only)) fail(`错误：未知引擎：${only}。可用引擎：${ENGINES.map(e => e.id).join('、')}`, 2)
+  }
+  const engines = only ? [engineById(only)] : cliEngines()
+  let anyRunning = false
+  for (const engine of engines) {
+    if (engine.kind === 'dsh-plugin') {
+      console.log(`- ${engine.id}：DSH 插件形态，服务由 DSH 宿主管理，本启动器不探测`)
+      continue
+    }
+    const pkg = installedPackage(engine)
+    if (!pkg) {
+      console.log(`- ${engine.id}：${engine.pkg} 未安装（跳过）`)
+      continue
+    }
+    const dataDir = engineDataDir(engine)
+    let cfg = {}
+    try {
+      cfg = JSON.parse(readFileSync(path.join(dataDir, 'config.json'), 'utf8'))
+    } catch { /* 无配置文件：用引擎默认值 */ }
+    const port = Number.isInteger(cfg.port) ? cfg.port : engine.defaultPort
+    const prefix = cfg.pathPrefix || '/api/v1'
+    if (!Number.isInteger(port)) {
+      console.log(`- ${engine.id}：端口未知（${engine.notes}），跳过探测`)
+      continue
+    }
+    const url = `http://127.0.0.1:${port}${prefix}/healthz`
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(2000) })
+      const body = await res.json().catch(() => null)
+      const okFlag = res.ok ? 'ok' : `HTTP ${res.status}`
+      if (res.ok) anyRunning = true
+      console.log(`- ${engine.id}：${res.ok ? '✓ 运行中' : `✗ 响应异常`} ${url} → ${okFlag}${body && body.version ? `（版本 ${body.version}）` : ''}`)
+    } catch (e) {
+      const reason = e?.name === 'TimeoutError' ? '超时（2 秒）' : '连接失败'
+      console.log(`- ${engine.id}：✗ 未运行（${url} ${reason}；默认端口 ${port}，数据目录 ${dataDir}）`)
+    }
+  }
+  process.exit(0)
+}
+
+/** onenat <engine> <sub> […]：转调 <包>/server/onenat-cli.mjs */
+function cmdOnenat(argv) {
+  const [engineId, ...rest] = argv
+  if (!engineId) {
+    fail(`用法：agent-web-service onenat <engine> <login|status|logout|logs> […]\n可用引擎：${ENGINES.map(e => e.id).join('、')}`, 2)
+  }
+  const engine = engineById(engineId)
+  if (!engine) fail(`错误：未知引擎：${engineId}。可用引擎：${ENGINES.map(e => e.id).join('、')}`, 2)
+  if (engine.kind === 'dsh-plugin') {
+    fail([
+      `错误：${engine.id} 的 oneNat CLI 随 DSH 插件装进 DSH 宿主后可用（bin 名 ${engine.onenatCli}）。`,
+      '本启动器不托管 DSH 插件；安装方式见 packages/dsh-web-service/INSTALL.md。',
+    ].join('\n'), 1)
+  }
+  const pkg = installedPackage(engine)
+  if (!pkg) fail(`错误：${engine.pkg} 未安装，无法运行 ${engine.onenat}。`, 1)
+  const cliPath = path.join(pkg.dir, 'server', 'onenat-cli.mjs')
+  if (!existsSync(cliPath)) fail(`错误：${engine.pkg} 缺少 server/onenat-cli.mjs（${pkg.dir}）`, 1)
+  const child = spawn(process.execPath, [cliPath, ...rest], { stdio: 'inherit' })
+  child.on('exit', (code) => process.exit(code === null ? 1 : code))
+  child.on('error', (e) => fail(`错误：无法运行 ${engine.onenat}：${e.message}`, 1))
+}
+
+/** 转调 scripts/ 下的开发脚本（check / sync / contract） */
+function runScript(scriptName, argv) {
+  const scriptPath = path.join(PROJECT_ROOT, 'scripts', scriptName)
+  if (!existsSync(scriptPath)) fail(`错误：找不到 scripts/${scriptName}（仅源码仓内可用；npm 全局安装的伞包不含 scripts/）`, 1)
+  const r = spawnSync(process.execPath, [scriptPath, ...argv], { stdio: 'inherit' })
+  process.exit(r.status === null ? 1 : r.status)
+}
+
+// ---------- 分发 ----------
+const [, , command, ...rest] = process.argv
+
+switch (command || 'help') {
+  case 'engines':
+    cmdEngines()
+    break
+  case 'start':
+    cmdStart(rest)
+    break
+  case 'status':
+    await cmdStatus(rest)
+    break
+  case 'onenat':
+    cmdOnenat(rest)
+    break
+  case 'contract':
+    runScript('contract-all.mjs', rest)
+    break
+  case 'check':
+    runScript('check-sync.mjs', [])
+    break
+  case 'sync':
+    runScript('sync-all.mjs', [])
+    break
+  case 'version':
+  case '--version':
+  case '-v':
+    console.log(`agent-web-service v${umbrellaVersion()}`)
+    break
+  case 'help':
+  case '--help':
+  case '-h':
+  default:
+    console.log(HELP)
+    break
+}

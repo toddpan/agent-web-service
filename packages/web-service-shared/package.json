@@ -1,0 +1,14 @@
+{
+  "name": "web-service-shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CLI 型 *-web-service 插件（zcode / claude-code / codex）共享的宿主无关模块：会话级 systemPrompt 存储与路由、/model-config 管理员面、oneNat Relay 密钥适配。单一事实来源，vendoring 到各插件 server/shared/。",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT"
+}

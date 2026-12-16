@@ -1,0 +1,22 @@
+# Runtime artifacts
+node_modules/
+*.log
+.DS_Store
+
+# Local key/token stores (should never be committed)
+api-keys.json
+admin-token
+
+# Local session artifacts (screenshots / tool state) — not part of the plugin
+.v2c/
+.video_agent/
+.zcode-uploads/
+IMG_*.jpg
+image.png
+# Local repro/test artifacts
+.repro/
+.dsh-vision-router/
+/tmp/
+
+# ZCode host local state
+.zcode/

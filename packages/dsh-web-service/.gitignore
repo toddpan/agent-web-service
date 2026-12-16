@@ -1,0 +1,24 @@
+node_modules/
+# lib/ is committed on purpose: the plugin manager's "GitHub repository" install
+# fetches the repo as-is, so the built entry point must be present in git.
+*.tsbuildinfo
+*.tgz
+*.bak-*
+
+# 本地工具产物 / 临时资料（不入库）
+.zcode/
+.dsh-vision-router/
+.v2c/
+.video_agent/
+onenat-skill.md
+
+# pnpm 本地依赖链接产物（构建临时生成，不入库）
+.pnpm-store/
+pnpm-lock.yaml
+
+# 测试残留工作目录（不入库）
+.bridge-test-*
+.model-config-native-test-*
+
+# 本机联调脚本：内含真实 WorkBuddy 账号凭据，禁止入库
+scripts/live-onboarding-test.mjs

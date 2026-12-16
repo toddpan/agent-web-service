@@ -1,0 +1,9 @@
+{
+  "name": "zcode-web-service",
+  "version": "0.3.1",
+  "description": "把 ZCode 能力封装成 HTTP + SSE Web 服务（对齐 dsh-web-service 接口面）：launchd 常驻、远程可访问，覆盖会话/流式/OpenAI 兼容/工作区/模型/文件/技能/提问桥/密钥管理",
+  "author": {
+    "name": "tsbj"
+  },
+  "skills": "./skills"
+}

@@ -1,0 +1,14 @@
+{
+  "name": "onenat-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CLI 型 *-web-service 插件（zcode / claude-code / codex）共享的 oneNat 公网中继模块：设备码绑定、受管隧道、管理面路由、设置页片段与终端 CLI。单一事实来源，vendoring 到各插件 server/onenat-relay/。",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "license": "MIT"
+}
