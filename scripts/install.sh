@@ -26,7 +26,7 @@ set -uo pipefail
 
 # ---------- 引擎表（与合并项目 lib/engines.mjs 保持一致） ----------
 ENGINE_IDS="zcode claude-code codex pi opencode"
-pkg_of()   { case "$1" in zcode) echo "zcode-web-service";; claude-code) echo "claude-code-web-service";; codex) echo "codex-web-service";; pi) echo "pi-web-service";; opencode) echo "opencode-web-service";; esac; }
+pkg_of()   { case "$1" in zcode) echo "zcode-web-service";; claude-code) echo "claude-code-web-service";; codex) echo "codex-web-service";; pi) echo "pi-web-service";; opencode) echo "opencode-cli-web-service";; esac; }
 port_of()  { case "$1" in zcode) echo 3081;; claude-code) echo 3082;; codex) echo 3083;; pi) echo 3091;; opencode) echo 3084;; esac; }
 dir_of()   { case "$1" in zcode) echo "${HOME}/.zcode/zcode-web-service";; claude-code) echo "${HOME}/.claude/claude-code-web-service";; codex) echo "${HOME}/.codex/codex-web-service";; pi) echo "${HOME}/.pi/pi-web-service";; opencode) echo "${HOME}/.opencode/opencode-web-service";; esac; }
 label_of() { case "$1" in zcode) echo "com.zcode.webservice";; claude-code) echo "com.claude-code.webservice";; codex) echo "com.codex.webservice";; pi) echo "com.pi.webservice";; opencode) echo "com.opencode.webservice";; esac; }

@@ -1,6 +1,6 @@
 {
   "name": "agent-web-service",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "把 agent 宿主（ZCode / Claude Code / Codex / PI / opencode / DSH）开放为同一套 HTTP + SSE API 的 *-web-service 插件家族统一项目（伞包：统一启动器 CLI + 契约套件 + 共享模块 + 各插件包）",
   "type": "module",
   "license": "MIT",
@@ -26,7 +26,7 @@
     "packages/claude-code-web-service",
     "packages/codex-web-service",
     "packages/pi-web-service",
-    "packages/opencode-web-service",
+    "packages/opencode-cli-web-service",
     "packages/web-service-contract",
     "packages/onenat-relay",
     "packages/web-service-shared"
@@ -36,7 +36,7 @@
     "claude-code-web-service": "0.3.0",
     "codex-web-service": "0.1.0",
     "pi-web-service": "0.4.0",
-    "opencode-web-service": "0.1.0"
+    "opencode-cli-web-service": "0.1.0"
   },
   "bin": {
     "agent-web-service": "bin/agent-web-service.mjs"

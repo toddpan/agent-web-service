@@ -14,3 +14,4 @@
 | packages/codex-web-service | codex-web-service | 0.1.0 | https://github.com/toddpan/codex-web-service.git | archive（git archive HEAD） | 2daa5ecba2f8cce7d7c9ec06db05ca81ad46da17 | n/a（archive 只取 HEAD） | 2026-12-16T22:47:11Z |
 | packages/pi-web-service | pi-web-service | 0.4.0 | https://github.com/toddpan/pi-web-service.git | archive（git archive HEAD） | a2492b1a780630f25e3b8dd3b218dcdce7f0b3b4 | n/a（archive 只取 HEAD） | 2026-12-17T02:43:47Z |
 | packages/opencode-web-service | opencode-web-service | 0.1.0 | git+https://github.com/toddpan/opencode-web-service.git | archive（git archive HEAD） | d2eadada19fb14b72b7f4c46487756057526ce0a | n/a（archive 只取 HEAD） | 2026-12-17T04:37:21Z |
+| packages/opencode-cli-web-service | opencode-cli-web-service | 0.1.0 | https://github.com/toddpan/opencode-web-service.git | archive（git archive HEAD） | 89fd414ed194eb3662c7064624c86eb9b791ca2d | n/a（archive 只取 HEAD） | 2026-12-17T05:36:16Z |

@@ -18,7 +18,7 @@ image.png
 /tmp/
 
 # npm pack outputs
-opencode-web-service-*.tgz
+opencode-cli-web-service-*.tgz
 
 # opencode host local state
 .opencode/

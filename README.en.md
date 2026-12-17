@@ -109,7 +109,7 @@ agent-web-service/
 │   ├── claude-code-web-service/
 │   ├── codex-web-service/         # Codex CLI plugin
 │   ├── pi-web-service/            # PI CLI plugin
-│   ├── opencode-web-service/      # opencode CLI plugin
+│   ├── opencode-cli-web-service/  # opencode CLI plugin
 │   ├── dsh-web-service/           # Baseline plugin, vendored as-is (BSD-3-Clause, not a workspace member)
 │   ├── web-service-shared/        # Host-agnostic shared modules (single source of truth)
 │   ├── onenat-relay/              # oneNat relay shared module (single source of truth)

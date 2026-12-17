@@ -1,5 +1,5 @@
 {
-  "name": "opencode-web-service",
+  "name": "opencode-cli-web-service",
   "version": "0.1.0",
   "description": "把 opencode CLI 能力封装成 HTTP + SSE Web 服务（接口形状对齐 dsh-web-service）：launchd 常驻、远程可访问，覆盖会话/流式/OpenAI 兼容/工作区/模型/文件/技能/提问桥/密钥管理",
   "license": "MIT",

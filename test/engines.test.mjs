@@ -107,10 +107,10 @@ test('已导入包的 DEFAULT_CONFIG 与引擎表一致（codex 包缺失时跳�
   assert.ok(codexService.includes("'.codex', 'codex-web-service'"), 'codex service.mjs 数据目录应与引擎表一致')
 
   // opencode：默认端口 + service.mjs 里的数据目录（包已导入）
-  const opencodeApp = await import(pathToFileURL(path.join(pkg('opencode-web-service'), 'server', 'app.mjs')))
+  const opencodeApp = await import(pathToFileURL(path.join(pkg('opencode-cli-web-service'), 'server', 'app.mjs')))
   assert.equal(opencodeApp.DEFAULT_CONFIG.port, engineById('opencode').defaultPort, 'opencode 引擎表端口必须与其 DEFAULT_CONFIG 对齐')
   assert.equal(opencodeApp.DEFAULT_CONFIG.pathPrefix, '/api/v1')
-  const opencodeService = readFileSync(path.join(pkg('opencode-web-service'), 'server', 'service.mjs'), 'utf8')
+  const opencodeService = readFileSync(path.join(pkg('opencode-cli-web-service'), 'server', 'service.mjs'), 'utf8')
   assert.ok(opencodeService.includes("'.opencode', 'opencode-web-service'"), 'opencode service.mjs 数据目录应与引擎表一致')
 
   // pi：默认端口 + service.mjs 里的数据目录

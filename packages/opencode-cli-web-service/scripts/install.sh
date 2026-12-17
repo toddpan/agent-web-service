@@ -3,8 +3,8 @@
 #
 # 两种模式：
 #   1) 本地仓库模式（在仓库里执行 bash scripts/install.sh）：rsync 同步 server/vendor 到目标目录；
-#   2) 在线模式（curl -fsSL .../install.sh | bash）：从 npm registry 拉 opencode-web-service tarball
-#      （https://registry.npmjs.org/opencode-web-service/-/opencode-web-service-<version>.tgz，
+#   2) 在线模式（curl -fsSL .../install.sh | bash）：从 npm registry 拉 opencode-cli-web-service tarball
+#      （https://registry.npmjs.org/opencode-cli-web-service/-/opencode-cli-web-service-<version>.tgz，
 #       不依赖 GitHub 仓库可见性），解压到目标目录。
 #
 # 用法: bash scripts/install.sh [--port N] [--remote] [--reset-key] [--version x.y.z]
@@ -66,9 +66,9 @@ else
   # ---------- 在线模式：npm registry tarball（支持 curl | bash） ----------
   echo "==> 在线安装模式（npm registry tarball）"
   if [[ -z "$VERSION" || "$VERSION" == "latest" ]]; then
-    VERSION="$(curl -fsSL https://registry.npmjs.org/opencode-web-service | python3 -c "import json,sys;print(json.load(sys.stdin)['dist-tags']['latest'])")"
+    VERSION="$(curl -fsSL https://registry.npmjs.org/opencode-cli-web-service | python3 -c "import json,sys;print(json.load(sys.stdin)['dist-tags']['latest'])")"
   fi
-  TARBALL_URL="https://registry.npmjs.org/opencode-web-service/-/opencode-web-service-${VERSION}.tgz"
+  TARBALL_URL="https://registry.npmjs.org/opencode-cli-web-service/-/opencode-cli-web-service-${VERSION}.tgz"
   echo "==> 拉取 ${TARBALL_URL}"
   TMP="$(mktemp -d)"
   trap 'rm -rf "$TMP"' EXIT

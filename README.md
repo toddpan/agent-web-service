@@ -19,7 +19,7 @@
 | `packages/claude-code-web-service` | Claude Code | 0.3.0 | `claude-code-web-service` | `toddpan/claude-code-web-service` | 会话标题真重命名（`/rename`）；全局默认模型可写（写 `config.defaultModel`）；统计含真实美元成本 `costUsd`；goal/teamMode/app-registration 宿主不支持（501 / 恒 false） |
 | `packages/codex-web-service` | Codex | 0.1.0 | `codex-web-service` | `toddpan/codex-web-service` | 把 OpenAI Codex CLI（`codex app-server`）封装为同构 HTTP + SSE API |
 | `packages/pi-web-service` | PI | 0.4.0 | `pi-web-service` | `toddpan/pi-web-service` | 把 PI（`pi --mode rpc`）封装为同构 HTTP + SSE API；systemPrompt 以「期望状态 + 重启子进程携带参数」原生生效；另保留 WorkBuddy 节点接入与旧版 `/onenat/*` 双轨 |
-| `packages/opencode-web-service` | opencode | 0.1.0 | `opencode-web-service` | `toddpan/opencode-web-service` | 把 opencode CLI（`opencode serve`，HTTP + SSE）封装为同构 HTTP + SSE API；权限预设如实映射内置 agent（plan|read-only → plan，其余 → build）；systemPrompt 经旧版 message 端点 per-message `system` 逐轮携带；goal 501 降级（宿主无目标运行时）；压缩/计划模式/interrupt/会话级模型与 variant 原生 |
+| `packages/opencode-cli-web-service` | opencode | 0.1.0 | `opencode-cli-web-service` | `toddpan/opencode-web-service` | 把 opencode CLI（`opencode serve`，HTTP + SSE）封装为同构 HTTP + SSE API；权限预设如实映射内置 agent（plan|read-only → plan，其余 → build）；systemPrompt 经旧版 message 端点 per-message `system` 逐轮携带；goal 501 降级（宿主无目标运行时）；压缩/计划模式/interrupt/会话级模型与 variant 原生 |
 | `packages/dsh-web-service` | DSH（DeepSeek Harness） | 0.10.4 | `dsh-web-service` | `toddpan/dsh-webapi` | **契约基准插件**（BSD-3-Clause）；DSH 插件形态，装进 DSH 宿主运行；systemPrompt / teamMode / goal / 全局默认模型均为原生支持 |
 | `packages/web-service-shared` | —（共享模块） | 0.1.0 | （不发布） | — | 会话级 systemPrompt 存储与路由、`/model-config` 管理员面、oneNat Relay 密钥适配 |
 | `packages/onenat-relay` | —（共享模块） | 0.1.0 | （不发布） | — | oneNat 公网中继：设备码绑定、受管隧道、管理面路由、设置页片段与终端 CLI |
@@ -109,7 +109,7 @@ agent-web-service/
 │   ├── claude-code-web-service/
 │   ├── codex-web-service/         # Codex CLI 插件
 │   ├── pi-web-service/            # PI CLI 插件
-│   ├── opencode-web-service/      # opencode CLI 插件
+│   ├── opencode-cli-web-service/  # opencode CLI 插件
 │   ├── dsh-web-service/           # 基准插件，原样并入（BSD-3-Clause，非 workspace 成员）
 │   ├── web-service-shared/        # 宿主无关共享模块（单一事实来源）
 │   ├── onenat-relay/              # oneNat 公网中继共享模块（单一事实来源）
