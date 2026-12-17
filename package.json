@@ -1,6 +1,6 @@
 {
   "name": "agent-web-service",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "把 agent 宿主（ZCode / Claude Code / Codex / DSH）开放为同一套 HTTP + SSE API 的 *-web-service 插件家族统一项目（伞包：统一启动器 CLI + 契约套件 + 共享模块 + 各插件包）",
   "type": "module",
   "license": "MIT",
@@ -39,6 +39,7 @@
   "files": [
     "bin",
     "lib",
+    "scripts/install.sh",
     "docs/INTERFACE-CONTRACT.md",
     "README.md",
     "README.en.md",

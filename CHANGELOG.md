@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 — 2026-12-17
+
+- **新增家族在线一键安装脚本 `scripts/install.sh`**（随 npm 包分发）：
+  `curl -fsSL "$(npm view agent-web-service dist.tarball)" | tar -xzO package/scripts/install.sh | bash -s --`
+  自动探测本机 agent CLI（zcode / claude / codex）→ 全局安装伞包与对应插件 → 委托各插件自带安装器完成配置生成与常驻注册（macOS launchd / Linux systemd 用户单元）→ 健康检查汇总。支持 `--engine`、`--port`、`--remote`、`--reset-key`、`--plugin-version`、`--skip-umbrella`、`--uninstall`、`--dry-run`；脚本自身不依赖存放路径（curl 管道安全）。
+- README（中/英）快速开始补充一键安装与逐插件安装方式。
+
 本文件是 **伞包 `agent-web-service`** 的变更记录。各插件包的变更见各自仓库/包内的
 CHANGELOG.md（`packages/<包>/CHANGELOG.md`）。
 

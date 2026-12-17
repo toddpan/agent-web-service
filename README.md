@@ -28,6 +28,23 @@
 
 ## 快速开始
 
+### 在线一键安装（推荐）
+
+```bash
+# 需要 Node ≥18 与 npm。自动探测本机 agent CLI（zcode / claude / codex），
+# 全局安装伞包与对应插件，注册常驻服务（macOS launchd / Linux systemd --user），并做健康检查。
+curl -fsSL "$(npm view agent-web-service dist.tarball)" | tar -xzO package/scripts/install.sh | bash -s --
+
+# 常用变体：
+#   指定引擎（逗号分隔）      … | bash -s -- --engine claude-code
+#   全部三个插件               … | bash -s -- --engine all
+#   开放局域网（谨慎）         … | bash -s -- --remote
+#   只预览不执行               … | bash -s -- --dry-run
+#   停止并移除服务（数据保留） … | bash -s -- --uninstall
+```
+
+### 手动安装
+
 ```bash
 # 全局安装伞包（会随依赖装上三个 CLI 型插件）
 npm i -g agent-web-service

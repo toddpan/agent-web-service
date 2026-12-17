@@ -32,6 +32,24 @@ above is a quick reference only.
 
 ## Quick start
 
+### One-line online install (recommended)
+
+```bash
+# Requires Node >= 18 and npm. Detects local agent CLIs (zcode / claude / codex),
+# installs the umbrella plus matching plugin packages globally, registers a
+# resident service (macOS launchd / Linux systemd --user) and health-checks.
+curl -fsSL "$(npm view agent-web-service dist.tarball)" | tar -xzO package/scripts/install.sh | bash -s --
+
+# Useful variants:
+#   pick engines (comma separated)  ... | bash -s -- --engine claude-code
+#   all three plugins               ... | bash -s -- --engine all
+#   expose to LAN (careful)         ... | bash -s -- --remote
+#   preview only                    ... | bash -s -- --dry-run
+#   stop & remove services (data kept) ... | bash -s -- --uninstall
+```
+
+### Manual install
+
 ```bash
 # Install the umbrella globally (pulls the three CLI-type plugins as dependencies)
 npm i -g agent-web-service
