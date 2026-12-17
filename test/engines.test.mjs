@@ -20,14 +20,14 @@ import {
 
 const pkg = (name) => path.join(PROJECT_ROOT, 'packages', name)
 
-test('引擎表共 4 个引擎，id 齐全', () => {
-  assert.equal(ENGINES.length, 4)
-  assert.deepEqual(ENGINES.map(e => e.id), ['zcode', 'claude-code', 'codex', 'dsh'])
+test('引擎表共 5 个引擎，id 齐全', () => {
+  assert.equal(ENGINES.length, 5)
+  assert.deepEqual(ENGINES.map(e => e.id), ['zcode', 'claude-code', 'codex', 'pi', 'dsh'])
 })
 
 test('CLI 型引擎字段齐全（pkg/host/home/defaultPort/onenatCli/detect）', () => {
   const engines = cliEngines()
-  assert.equal(engines.length, 3)
+  assert.equal(engines.length, 4)
   for (const e of engines) {
     assert.equal(e.kind, KIND_CLI, `${e.id}.kind`)
     for (const field of ['id', 'kind', 'pkg', 'host', 'home', 'defaultPort', 'onenatCli', 'detect']) {
@@ -75,6 +75,15 @@ test('codex 引擎：包、端口、onenat CLI 与数据目录（已定稿）', 
   assert.equal(e.detect.binName, 'codex')
 })
 
+test('pi 引擎：包、端口、onenat CLI 与数据目录', () => {
+  const e = engineById('pi')
+  assert.equal(e.pkg, 'pi-web-service')
+  assert.equal(e.defaultPort, 3091)
+  assert.equal(e.onenatCli, 'pi-onenat')
+  assert.equal(engineDataDir(e), path.join(os.homedir(), '.pi', 'pi-web-service'))
+  assert.equal(e.detect.binName, 'pi')
+})
+
 test('已导入包的 DEFAULT_CONFIG 与引擎表一致（codex 包缺失时跳过并注明）', async () => {
   // zcode：默认端口 + service.mjs 里的数据目录
   const zcodeApp = await import(pathToFileURL(path.join(pkg('zcode-web-service'), 'server', 'app.mjs')))
@@ -96,6 +105,13 @@ test('已导入包的 DEFAULT_CONFIG 与引擎表一致（codex 包缺失时跳�
   assert.equal(codexApp.DEFAULT_CONFIG.pathPrefix, '/api/v1')
   const codexService = readFileSync(path.join(pkg('codex-web-service'), 'server', 'service.mjs'), 'utf8')
   assert.ok(codexService.includes("'.codex', 'codex-web-service'"), 'codex service.mjs 数据目录应与引擎表一致')
+
+  // pi：默认端口 + service.mjs 里的数据目录
+  const piApp = await import(pathToFileURL(path.join(pkg('pi-web-service'), 'server', 'app.mjs')))
+  assert.equal(piApp.DEFAULT_CONFIG.port, engineById('pi').defaultPort, 'pi 引擎表端口必须与其 DEFAULT_CONFIG 对齐')
+  assert.equal(piApp.DEFAULT_CONFIG.pathPrefix, '/api/v1')
+  const piService = readFileSync(path.join(pkg('pi-web-service'), 'server', 'service.mjs'), 'utf8')
+  assert.ok(piService.includes("'.pi', 'pi-web-service'"), 'pi service.mjs 数据目录应与引擎表一致')
 })
 
 test('resolvePackageDir：优先 node_modules 软链，回退 packages/ 源码目录', () => {

@@ -1,0 +1,8 @@
+# 测试与运行时产物
+.repro/
+.dsh-vision-router/
+*.log
+.DS_Store
+nohup.out
+# 旧 tgz 打包产物（0.4.0 起由 npm files 白名单控制打包内容，dist/ 不再使用）
+dist/

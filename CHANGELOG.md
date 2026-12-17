@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 — 2026-12-17
+
+- **纳入第五个引擎 `pi`（PI）**：`pi-web-service@0.4.0` 完成家族接口同步（契约 113/113、单测 168/168）后并入——`packages/pi-web-service`（workspace 成员 + 伞包依赖精确 0.4.0）。PI 宿主能力：会话级 systemPrompt 以「期望状态 + agent_settled 后重启子进程携带 `--append-system-prompt`」原生生效；goal/plan/compact 部分降级（如实）；宿主私有路由（WorkBuddy 节点接入、旧版 `/onenat/*` 双轨）保留。
+- `lib/engines.mjs` 引擎表增至 5 个（pi：端口 3091、数据目录 `~/.pi/pi-web-service`、`pi-onenat`）；一键安装脚本 `--engine` 支持 pi（`auto` 探测 `pi` CLI）；中英 README 包表/数据目录同步。
+- 修复 codex `PUT /api-keys/port` 的 501 文案缺 "/systemd"（四方逐字对齐）。
+
 ## 0.1.1 — 2026-12-17
 
 - **新增家族在线一键安装脚本 `scripts/install.sh`**（随 npm 包分发）：

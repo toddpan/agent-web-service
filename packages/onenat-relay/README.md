@@ -196,3 +196,7 @@ npm test          # node --test（自动发现 test/*.test.mjs，48 个用例，
 - 源码（`src/`）兼容 Node ≥18.0；**测试**用到 `t.after()`，需要 Node ≥18.15。
 - 测试从不访问真实 oneNat / GitHub：CLI 测试把缺省服务地址钉死在确定关闭的回环端口上，
   任何意外落入离线路径的用例都不会触网。
+- 已知加固项（下一补丁轮做，属 src 非测试）：`OnenatTunnel` 构造器 `this.ready = this.load()`
+  是 fire-and-forget（首建 private.json 与 teardown 存在竞态，现由测试夹具 `await tunnel.ready`
+  规避）；建议同时给 `ready` 挂自兜底 catch、`OnenatRelay.close()` 对 `tunnel.close()` 失败改为
+  记录 lastError 的尽力而为语义。改动会触及全部已发布插件的 vendored 字节，需四包补丁发布。

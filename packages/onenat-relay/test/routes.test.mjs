@@ -39,6 +39,7 @@ async function startRelayServer(t, mode) {
     platform: 'linux',
     arch: 'x64',
   })
+  await tunnel.ready // 构造期 load()（首建 private.json）落定，避免与 teardown 的 rm 竞态
   const relay = new OnenatRelay({
     dir,
     keys: new FakeKeys(),
@@ -167,6 +168,7 @@ for (const mode of ['dsh', 'sibling']) {
 
     const mainPortRef = { value: 0 }
     const tunnel = new OnenatTunnel({ dir: path.join(dir, 'onenat-relay', 'onenat'), onLocalPort: () => 31800, platform: 'linux', arch: 'x64' })
+    await tunnel.ready
     const relay = new OnenatRelay({
       dir,
       keys: new FakeKeys(),

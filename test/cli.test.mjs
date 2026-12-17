@@ -35,10 +35,10 @@ test('version：输出 agent-web-service vX.Y.Z', () => {
   }
 })
 
-test('engines：列出 4 个引擎与关键字段', () => {
+test('engines：列出 5 个引擎与关键字段', () => {
   const r = runCli(['engines'])
   assert.equal(r.code, 0)
-  for (const id of ['zcode', 'claude-code', 'codex', 'dsh']) {
+  for (const id of ['zcode', 'claude-code', 'codex', 'pi', 'dsh']) {
     assert.ok(r.stdout.includes(`■ ${id}`), `engines 应列出 ${id}`)
   }
   assert.ok(r.stdout.includes('3081'), '应展示 zcode 默认端口 3081')

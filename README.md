@@ -18,6 +18,7 @@
 | `packages/zcode-web-service` | ZCode | 0.4.0 | `zcode-web-service` | `toddpan/zcode-web-service` | goal（目标）/plan/compact 走 ZCode 原生协议**真实现**；APP 任务索引登记（app-registration）ZCode 专有；全局默认模型 `PUT /models/default` 501（协议未暴露）；teamMode 恒不支持 |
 | `packages/claude-code-web-service` | Claude Code | 0.3.0 | `claude-code-web-service` | `toddpan/claude-code-web-service` | 会话标题真重命名（`/rename`）；全局默认模型可写（写 `config.defaultModel`）；统计含真实美元成本 `costUsd`；goal/teamMode/app-registration 宿主不支持（501 / 恒 false） |
 | `packages/codex-web-service` | Codex | 0.1.0 | `codex-web-service` | `toddpan/codex-web-service` | 把 OpenAI Codex CLI（`codex app-server`）封装为同构 HTTP + SSE API |
+| `packages/pi-web-service` | PI | 0.4.0 | `pi-web-service` | `toddpan/pi-web-service` | 把 PI（`pi --mode rpc`）封装为同构 HTTP + SSE API；systemPrompt 以「期望状态 + 重启子进程携带参数」原生生效；另保留 WorkBuddy 节点接入与旧版 `/onenat/*` 双轨 |
 | `packages/dsh-web-service` | DSH（DeepSeek Harness） | 0.10.4 | `dsh-web-service` | `toddpan/dsh-webapi` | **契约基准插件**（BSD-3-Clause）；DSH 插件形态，装进 DSH 宿主运行；systemPrompt / teamMode / goal / 全局默认模型均为原生支持 |
 | `packages/web-service-shared` | —（共享模块） | 0.1.0 | （不发布） | — | 会话级 systemPrompt 存储与路由、`/model-config` 管理员面、oneNat Relay 密钥适配 |
 | `packages/onenat-relay` | —（共享模块） | 0.1.0 | （不发布） | — | oneNat 公网中继：设备码绑定、受管隧道、管理面路由、设置页片段与终端 CLI |
@@ -71,6 +72,7 @@ agent-web-service contract
 数据目录与默认端口：zcode → `~/.zcode/zcode-web-service`（3081）、
 claude-code → `~/.claude/claude-code-web-service`（3082）、
 codex → `~/.codex/codex-web-service`（3083）、
+pi → `~/.pi/pi-web-service`（3091）、
 dsh → 由 DSH 宿主管理（插件形态，不能 `start`，安装方式见
 `packages/dsh-web-service/INSTALL.md`）。
 
@@ -104,6 +106,7 @@ agent-web-service/
 │   ├── zcode-web-service/         # 从独立仓库导入的插件包（含 vendored 共享模块与契约快照）
 │   ├── claude-code-web-service/
 │   ├── codex-web-service/         # Codex CLI 插件
+│   ├── pi-web-service/            # PI CLI 插件
 │   ├── dsh-web-service/           # 基准插件，原样并入（BSD-3-Clause，非 workspace 成员）
 │   ├── web-service-shared/        # 宿主无关共享模块（单一事实来源）
 │   ├── onenat-relay/              # oneNat 公网中继共享模块（单一事实来源）

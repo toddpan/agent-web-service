@@ -1,0 +1,39 @@
+{
+  "name": "pi-web-service",
+  "version": "0.4.0",
+  "description": "把 PI（pi --mode rpc）封装成 HTTP + SSE 常驻服务的插件，接口形状对齐 dsh/zcode-web-service（契约套件保证）",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "pi-web-service": "server/service.mjs",
+    "pi-onenat": "server/onenat-cli.mjs"
+  },
+  "scripts": {
+    "start": "node server/service.mjs",
+    "test": "node --test",
+    "test:contract": "node test/contract/run.mjs --target .",
+    "install-service": "bash scripts/install.sh",
+    "uninstall-service": "bash scripts/uninstall.sh",
+    "test:onenat": "node --test scripts/onenat-tunnel.selftest.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/toddpan/pi-web-service.git"
+  },
+  "bugs": {
+    "url": "https://github.com/toddpan/pi-web-service/issues"
+  },
+  "homepage": "https://github.com/toddpan/pi-web-service#readme",
+  "keywords": ["pi", "tts", "agent", "http", "sse", "webservice"],
+  "license": "MIT",
+  "files": [
+    "server/",
+    "scripts/",
+    "launchd/",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ]
+}

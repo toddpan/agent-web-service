@@ -21,6 +21,7 @@ plugin packages in one place — plus a unified launcher CLI, `agent-web-service
 | `packages/zcode-web-service` | ZCode | 0.4.0 | `zcode-web-service` | `toddpan/zcode-web-service` | goal/plan/compact implemented natively over the ZCode protocol; app-registration (APP task index) is ZCode-specific; `PUT /models/default` returns 501; teamMode never supported |
 | `packages/claude-code-web-service` | Claude Code | 0.3.0 | `claude-code-web-service` | `toddpan/claude-code-web-service` | True session rename (`/rename`); global default model writable (`config.defaultModel`); stats include real USD cost `costUsd`; goal/teamMode/app-registration unsupported by the host (501 / always false) |
 | `packages/codex-web-service` | Codex | 0.1.0 | `codex-web-service` | `toddpan/codex-web-service` | Wraps the OpenAI Codex CLI (`codex app-server`) into the same HTTP + SSE API |
+| `packages/pi-web-service` | PI | 0.4.0 | `pi-web-service` | `toddpan/pi-web-service` | Wraps PI (`pi --mode rpc`) into the same HTTP + SSE API; session systemPrompt applies natively via expected-state + child restart; also keeps WorkBuddy node onboarding and the legacy `/onenat/*` line |
 | `packages/dsh-web-service` | DSH (DeepSeek Harness) | 0.10.4 | `dsh-web-service` | `toddpan/dsh-webapi` | **Contract baseline plugin** (BSD-3-Clause); ships as a DSH plugin; systemPrompt / teamMode / goal / global default model natively supported |
 | `packages/web-service-shared` | — (shared module) | 0.1.0 | (not published) | — | Session-level system-prompt store & routes, `/model-config` admin face, relay-key adapter |
 | `packages/onenat-relay` | — (shared module) | 0.1.0 | (not published) | — | oneNat public relay: device-code binding, managed tunnel, admin routes, settings page fragment, terminal CLI |
@@ -76,6 +77,7 @@ agent-web-service contract
 Data dirs and default ports: zcode → `~/.zcode/zcode-web-service` (3081),
 claude-code → `~/.claude/claude-code-web-service` (3082),
 codex → `~/.codex/codex-web-service` (3083),
+pi → `~/.pi/pi-web-service` (3091),
 dsh → managed by the DSH host (plugin form; cannot be `start`-ed here — see
 `packages/dsh-web-service/INSTALL.md`).
 
@@ -105,6 +107,7 @@ agent-web-service/
 │   ├── zcode-web-service/         # Imported plugin package (with vendored shared modules & contract snapshot)
 │   ├── claude-code-web-service/
 │   ├── codex-web-service/         # Codex CLI plugin
+│   ├── pi-web-service/            # PI CLI plugin
 │   ├── dsh-web-service/           # Baseline plugin, vendored as-is (BSD-3-Clause, not a workspace member)
 │   ├── web-service-shared/        # Host-agnostic shared modules (single source of truth)
 │   ├── onenat-relay/              # oneNat relay shared module (single source of truth)

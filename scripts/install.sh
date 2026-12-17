@@ -6,7 +6,7 @@
 #         最后做健康检查并打印访问信息。
 #
 # 用法:
-#   bash install.sh [--engine auto|all|zcode[,claude-code][,codex]] [--port N] [--remote]
+#   bash install.sh [--engine auto|all|zcode[,claude-code][,codex][,pi]] [--port N] [--remote]
 #                   [--reset-key] [--plugin-version <v>] [--skip-umbrella]
 #                   [--uninstall] [--dry-run] [-h]
 #
@@ -25,11 +25,11 @@
 set -uo pipefail
 
 # ---------- 引擎表（与合并项目 lib/engines.mjs 保持一致） ----------
-ENGINE_IDS="zcode claude-code codex"
-pkg_of()   { case "$1" in zcode) echo "zcode-web-service";; claude-code) echo "claude-code-web-service";; codex) echo "codex-web-service";; esac; }
-port_of()  { case "$1" in zcode) echo 3081;; claude-code) echo 3082;; codex) echo 3083;; esac; }
-dir_of()   { case "$1" in zcode) echo "${HOME}/.zcode/zcode-web-service";; claude-code) echo "${HOME}/.claude/claude-code-web-service";; codex) echo "${HOME}/.codex/codex-web-service";; esac; }
-label_of() { case "$1" in zcode) echo "com.zcode.webservice";; claude-code) echo "com.claude-code.webservice";; codex) echo "com.codex.webservice";; esac; }
+ENGINE_IDS="zcode claude-code codex pi"
+pkg_of()   { case "$1" in zcode) echo "zcode-web-service";; claude-code) echo "claude-code-web-service";; codex) echo "codex-web-service";; pi) echo "pi-web-service";; esac; }
+port_of()  { case "$1" in zcode) echo 3081;; claude-code) echo 3082;; codex) echo 3083;; pi) echo 3091;; esac; }
+dir_of()   { case "$1" in zcode) echo "${HOME}/.zcode/zcode-web-service";; claude-code) echo "${HOME}/.claude/claude-code-web-service";; codex) echo "${HOME}/.codex/codex-web-service";; pi) echo "${HOME}/.pi/pi-web-service";; esac; }
+label_of() { case "$1" in zcode) echo "com.zcode.webservice";; claude-code) echo "com.claude-code.webservice";; codex) echo "com.codex.webservice";; pi) echo "com.pi.webservice";; esac; }
 
 detect_engine() {
   case "$1" in
@@ -37,6 +37,7 @@ detect_engine() {
                  command -v zcode >/dev/null 2>&1 && return 0; return 1;;
     claude-code) command -v claude >/dev/null 2>&1;;
     codex)       command -v codex >/dev/null 2>&1;;
+    pi)          command -v pi >/dev/null 2>&1;;
     *) return 1;;
   esac
 }
@@ -77,7 +78,7 @@ resolve_engines() {
     auto)
       for id in $ENGINE_IDS; do detect_engine "$id" && out="$out $id"; done
       if [[ -z "${out// /}" ]]; then
-        warn "未检测到任何 agent CLI（zcode / claude / codex），将安装全部三个插件（其安装器会在 CLI 缺失时报错，可按需重跑）"
+        warn "未检测到任何 agent CLI（zcode / claude / codex / pi），将安装全部四个插件（其安装器会在 CLI 缺失时报错，可按需重跑）"
         out=" $ENGINE_IDS"
       fi;;
     all) out=" $ENGINE_IDS";;
@@ -150,7 +151,7 @@ if [[ "$UNINSTALL" == "1" ]]; then
     fi
     echo "    数据保留在 $(dir_of "$id")/（彻底清除请自行 rm -rf）"
   done
-  say "完成。数据目录已保留；如需同时移除 npm 包：npm uninstall -g zcode-web-service claude-code-web-service codex-web-service agent-web-service（按需选择）"
+  say "完成。数据目录已保留；如需同时移除 npm 包：npm uninstall -g zcode-web-service claude-code-web-service codex-web-service pi-web-service agent-web-service（按需选择）"
   exit 0
 fi
 

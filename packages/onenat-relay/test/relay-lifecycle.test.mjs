@@ -67,7 +67,7 @@ function startFakeOnenat() {
   return { server, ready, get port() { return port }, state, close: () => new Promise(resolve => server.close(resolve)) }
 }
 
-function makeRelay({ dir, keys, localPort = () => 31811, appType } = {}) {
+async function makeRelay({ dir, keys, localPort = () => 31811, appType } = {}) {
   const tunnel = new OnenatTunnel({
     dir: path.join(dir, 'onenat-relay', 'onenat'),
     onLocalPort: localPort,
@@ -77,6 +77,7 @@ function makeRelay({ dir, keys, localPort = () => 31811, appType } = {}) {
     platform: 'linux',
     arch: 'x64',
   })
+  await tunnel.ready
   return new OnenatRelay({
     dir,
     keys,
@@ -102,7 +103,7 @@ test('device flow -> bootstrap -> restore -> unbind lifecycle', async t => {
 
   let localPortValue = 31811
   const keys = new FakeKeys()
-  const relay = makeRelay({ dir, keys, localPort: () => localPortValue })
+  const relay = await makeRelay({ dir, keys, localPort: () => localPortValue })
   t.after(() => relay.close())
 
   // 1. 发起设备码授权（serverUrl 指向假 oneNat；relay.json 记录同地址，后续 bootstrap 亦走它）
@@ -153,6 +154,7 @@ test('device flow -> bootstrap -> restore -> unbind lifecycle', async t => {
     platform: 'linux',
     arch: 'x64',
   })
+  await tunnel2.ready
   const relay2 = new OnenatRelay({
     dir,
     keys: keys2,
@@ -189,7 +191,7 @@ test('cancelDeviceAuth clears pending auth; denied approval surfaces the error',
   const port = await oneNat.ready
   await preinstallFakeClient(path.join(dir, 'onenat-relay', 'onenat'))
   const keys = new FakeKeys()
-  const relay = makeRelay({ dir, keys })
+  const relay = await makeRelay({ dir, keys })
   t.after(() => relay.close())
 
   await relay.startDeviceAuth({ serverUrl: `http://127.0.0.1:${port}` })
@@ -232,7 +234,7 @@ test('appType option overrides the reported app_type', async t => {
   t.after(() => server.close())
   const port = await listen(server)
   const keys = new FakeKeys()
-  const relay = makeRelay({ dir, keys, appType: 'custom' })
+  const relay = await makeRelay({ dir, keys, appType: 'custom' })
   t.after(() => relay.close())
   await relay.startDeviceAuth({ serverUrl: `http://127.0.0.1:${port}`, name: 'X' })
   const codeCall = seen.find(c => c.url === '/api/device/code')
