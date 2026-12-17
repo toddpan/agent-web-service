@@ -17,7 +17,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const CLI_PACKAGES = ['zcode-web-service', 'claude-code-web-service', 'codex-web-service']
+const CLI_PACKAGES = ['zcode-web-service', 'claude-code-web-service', 'codex-web-service', 'pi-web-service', 'opencode-web-service']
 
 const drifts = [] // { pkg, detail }
 

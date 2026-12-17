@@ -78,6 +78,7 @@ Data dirs and default ports: zcode → `~/.zcode/zcode-web-service` (3081),
 claude-code → `~/.claude/claude-code-web-service` (3082),
 codex → `~/.codex/codex-web-service` (3083),
 pi → `~/.pi/pi-web-service` (3091),
+opencode → `~/.opencode/opencode-web-service` (3084),
 dsh → managed by the DSH host (plugin form; cannot be `start`-ed here — see
 `packages/dsh-web-service/INSTALL.md`).
 
@@ -108,6 +109,7 @@ agent-web-service/
 │   ├── claude-code-web-service/
 │   ├── codex-web-service/         # Codex CLI plugin
 │   ├── pi-web-service/            # PI CLI plugin
+│   ├── opencode-web-service/      # opencode CLI plugin
 │   ├── dsh-web-service/           # Baseline plugin, vendored as-is (BSD-3-Clause, not a workspace member)
 │   ├── web-service-shared/        # Host-agnostic shared modules (single source of truth)
 │   ├── onenat-relay/              # oneNat relay shared module (single source of truth)

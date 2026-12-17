@@ -1,7 +1,7 @@
 # `*-web-service` 家族接口契约（v1）
 
 > 基准（canonical）：`dsh-web-service@0.10.4`（源码 `/Users/tsbj/feyanggit/DHS-test/dsh-web-service/src/*.ts`，编译产物 `lib/*.js`）。
-> 对齐目标：`zcode-web-service`、`claude-code-web-service`、`codex-web-service`。
+> 对齐目标：`zcode-web-service`、`claude-code-web-service`、`codex-web-service`、`pi-web-service`、`opencode-web-service`。
 > 规则：**给 dsh-web-service 写的客户端，换 baseUrl 即可用在任一兄弟插件上。**
 
 「接口一致」的可验证定义（由 `packages/web-service-contract` 一致性套件强制）：

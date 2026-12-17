@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased（0.3.0 待发布）
+
+- **纳入第六个引擎 `opencode`（opencode CLI）**：新建 `opencode-web-service@0.1.0` 并入——`packages/opencode-web-service`（workspace 成员 + 伞包依赖精确 0.1.0）。opencode 宿主能力（对 1.19.6 实测）：`opencode serve`（HTTP + SSE）经 `OpencodeEngine` 适配；权限预设如实映射内置 agent（plan|read-only → plan，其余 → build，不放宽/收紧宿主权限）；systemPrompt 经旧版 message 端点 per-message `system` 逐轮携带；goal 501 降级（宿主无目标运行时）；压缩/计划模式/中断/会话级模型与 variant 原生。契约 **113/113**、单测 154/154；独立仓库初始提交 d2eadad。
+- `lib/engines.mjs` 引擎表增至 6 个（opencode：端口 3084、数据目录 `~/.opencode/opencode-web-service`、`opencode-onenat`）；一键安装脚本 `--engine` 支持 opencode（`auto` 探测 `opencode` CLI 或 `~/.opencode/bin/opencode`）；`scripts/test-all.mjs`、`scripts/check-sync.mjs`（补齐 pi 的既有缺口）、中英 README 包表/数据目录同步。
+
 ## 0.2.0 — 2026-12-17
 
 - **纳入第五个引擎 `pi`（PI）**：`pi-web-service@0.4.0` 完成家族接口同步（契约 113/113、单测 168/168）后并入——`packages/pi-web-service`（workspace 成员 + 伞包依赖精确 0.4.0）。PI 宿主能力：会话级 systemPrompt 以「期望状态 + agent_settled 后重启子进程携带 `--append-system-prompt`」原生生效；goal/plan/compact 部分降级（如实）；宿主私有路由（WorkBuddy 节点接入、旧版 `/onenat/*` 双轨）保留。

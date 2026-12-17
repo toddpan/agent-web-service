@@ -20,14 +20,14 @@ import {
 
 const pkg = (name) => path.join(PROJECT_ROOT, 'packages', name)
 
-test('引擎表共 5 个引擎，id 齐全', () => {
-  assert.equal(ENGINES.length, 5)
-  assert.deepEqual(ENGINES.map(e => e.id), ['zcode', 'claude-code', 'codex', 'pi', 'dsh'])
+test('引擎表共 6 个引擎，id 齐全', () => {
+  assert.equal(ENGINES.length, 6)
+  assert.deepEqual(ENGINES.map(e => e.id), ['zcode', 'claude-code', 'codex', 'pi', 'opencode', 'dsh'])
 })
 
 test('CLI 型引擎字段齐全（pkg/host/home/defaultPort/onenatCli/detect）', () => {
   const engines = cliEngines()
-  assert.equal(engines.length, 4)
+  assert.equal(engines.length, 5)
   for (const e of engines) {
     assert.equal(e.kind, KIND_CLI, `${e.id}.kind`)
     for (const field of ['id', 'kind', 'pkg', 'host', 'home', 'defaultPort', 'onenatCli', 'detect']) {
@@ -105,6 +105,13 @@ test('已导入包的 DEFAULT_CONFIG 与引擎表一致（codex 包缺失时跳�
   assert.equal(codexApp.DEFAULT_CONFIG.pathPrefix, '/api/v1')
   const codexService = readFileSync(path.join(pkg('codex-web-service'), 'server', 'service.mjs'), 'utf8')
   assert.ok(codexService.includes("'.codex', 'codex-web-service'"), 'codex service.mjs 数据目录应与引擎表一致')
+
+  // opencode：默认端口 + service.mjs 里的数据目录（包已导入）
+  const opencodeApp = await import(pathToFileURL(path.join(pkg('opencode-web-service'), 'server', 'app.mjs')))
+  assert.equal(opencodeApp.DEFAULT_CONFIG.port, engineById('opencode').defaultPort, 'opencode 引擎表端口必须与其 DEFAULT_CONFIG 对齐')
+  assert.equal(opencodeApp.DEFAULT_CONFIG.pathPrefix, '/api/v1')
+  const opencodeService = readFileSync(path.join(pkg('opencode-web-service'), 'server', 'service.mjs'), 'utf8')
+  assert.ok(opencodeService.includes("'.opencode', 'opencode-web-service'"), 'opencode service.mjs 数据目录应与引擎表一致')
 
   // pi：默认端口 + service.mjs 里的数据目录
   const piApp = await import(pathToFileURL(path.join(pkg('pi-web-service'), 'server', 'app.mjs')))

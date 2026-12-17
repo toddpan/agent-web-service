@@ -1,0 +1,24 @@
+# Runtime artifacts
+node_modules/
+*.log
+.DS_Store
+
+# Local key/token stores (should never be committed)——锚定仓库根，避免误伤 server/onenat-relay/ 共享模块
+/api-keys.json
+/admin-token
+/relay-seal.key
+/onenat-relay/
+
+# Local session artifacts — not part of the plugin
+.opencode-uploads/
+IMG_*.jpg
+image.png
+# Local repro/test artifacts
+.repro/
+/tmp/
+
+# npm pack outputs
+opencode-web-service-*.tgz
+
+# opencode host local state
+.opencode/

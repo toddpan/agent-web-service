@@ -33,6 +33,7 @@ const ORDER = [
   'claude-code-web-service',
   'codex-web-service',
   'pi-web-service',
+  'opencode-web-service',
   'onenat-relay',
   'web-service-shared',
 ]
