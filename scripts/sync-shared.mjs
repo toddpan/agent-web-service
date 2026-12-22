@@ -17,7 +17,7 @@ const targets = []
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--target') targets.push(path.resolve(args[++i]))
 }
-const defaults = ['zcode-web-service', 'claude-code-web-service', 'codex-web-service']
+const defaults = ['zcode-web-service', 'claude-code-web-service', 'codex-web-service', 'pi-web-service', 'opencode-cli-web-service']
   .map(name => path.join(root, 'packages', name))
 const pluginDirs = targets.length ? targets : defaults
 

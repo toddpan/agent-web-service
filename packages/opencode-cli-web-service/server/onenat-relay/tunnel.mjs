@@ -320,7 +320,7 @@ export class OnenatTunnel {
       configured: !!managed || !!direct, managed: !!managed, installed: !!this.binary, running: !!this.child && this.child.exitCode === null && !this.child.killed,
       phase: this.phase, clientId: this.saved.clientId, serverUrl, name, protocol, subdomain, remotePort,
       localPort: this.opts.onLocalPort(), tunnelId: managed?.tunnelId, mappingId: managed?.mappingId,
-      publicUrl: this.publicUrl, origin: this.origin, error: this.lastError, releaseTag: this.releaseTag,
+      publicUrl: this.publicUrl, origin: this.origin, mappings: this.remoteMappings ?? [], error: this.lastError, releaseTag: this.releaseTag,
       startedAt: this.startedAt, restarts: this.restarts, binaryPath: this.binary, installProgress: this.installProgress,
       settings: { serverUrl, username: direct?.username ?? '', name, protocol, subdomain, remotePort, autoStart: managed?.autoStart ?? direct?.autoStart ?? true, passwordSet: !!direct?.password },
     }
@@ -460,14 +460,23 @@ export class OnenatTunnel {
     return this.enqueue(async () => {
       try {
         if (this.closed) throw new Error('ONENAT 管理器已关闭')
-        if (!/^[a-zA-Z0-9_-]{16,80}$/.test(input.clientId) || !input.mappingId || !input.tunnelId || !input.config || input.config.length > 64 * 1024) throw new Error('ONENAT 受管配置不完整')
+        const hasMappingTarget = Boolean(input.mappingId) || Array.isArray(input.mappings)
+        if (!/^[a-zA-Z0-9_-]{16,80}$/.test(input.clientId) || !hasMappingTarget || !input.tunnelId || !input.config || input.config.length > 64 * 1024) throw new Error('ONENAT 受管配置不完整')
         if (!/^server_addr:\s*.+$/m.test(input.config) || !/^(?:auth_token|authtoken):\s*.+$/m.test(input.config)) throw new Error('ONENAT 受管配置缺少控制地址或隧道凭证')
-        this.stopped = true
-        await this.terminate()
+        const prevConfig = await fs.readFile(this.configFile, 'utf8').catch(() => '')
+        const runningSameConfig = Boolean(this.child && this.child.exitCode === null && !this.child.killed && prevConfig === input.config)
         this.saved.clientId = input.clientId
         const { config, ...managed } = input
         this.saved.managed = { ...managed, protocol: input.protocol ?? 'https' }
         this.saved.settings = undefined
+        if (Array.isArray(input.mappings)) this.remoteMappings = input.mappings
+        if (runningSameConfig) {
+          // 隧道控制连接仍在且凭证未变：服务端已通过 ConfigSync 热推送新映射，无需重启 onenat-client
+          await this.save()
+          return this.view()
+        }
+        this.stopped = true
+        await this.terminate()
         await privateWrite(this.configFile, config)
         await this.save()
         await this.install()
@@ -482,6 +491,22 @@ export class OnenatTunnel {
     return this.enqueue(async () => {
       if (this.stopped || !this.child) { this.publicUrl = undefined; this.origin = undefined; return this.view() }
       if (input.error) { this.fail(new Error(input.error)); return this.view() }
+      if (Array.isArray(input.mappings) && !input.public_url) {
+        this.remoteMappings = input.mappings
+        if (!input.online) {
+          this.phase = 'connecting'
+          this.publicUrl = undefined
+          this.origin = undefined
+          return this.view()
+        }
+        const firstUrl = input.mappings.map(m => m?.public_url).find(Boolean)
+        this.publicUrl = firstUrl ? String(firstUrl).replace(/\/$/, '') : undefined
+        this.origin = this.publicUrl && this.publicUrl.startsWith('https://') ? new URL(this.publicUrl).origin : undefined
+        this.phase = 'online'
+        this.lastError = undefined
+        this.retries = 0
+        return this.view()
+      }
       if (!input.online || !input.public_url) { this.phase = 'connecting'; this.publicUrl = undefined; this.origin = undefined; return this.view() }
       try {
         const url = new URL(input.public_url)

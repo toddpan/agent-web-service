@@ -545,8 +545,9 @@ export class OnenatRelay {
     })
   }
 
-  /** 进程启动时恢复：已绑定且 autoStart 才自动重连。 */
+  /** 进程启动时恢复：已绑定且 autoStart 才自动重连；由 agent-web-service Hub 统一托管时跳过，避免重复占隧道。 */
   async restore() {
+    if (process.env.ONENAT_RELAY_MANAGED_BY === 'hub') return
     try {
       await this.ensureLoaded()
       if (!this.record) {

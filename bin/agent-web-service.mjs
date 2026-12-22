@@ -25,25 +25,39 @@ import {
   umbrellaVersion,
 } from '../lib/engines.mjs'
 
-const HELP = `agent-web-service <command> — *-web-service 插件家族统一启动器
+import {
+  cmdHub,
+  cmdHubStatus,
+  cmdLogin,
+  cmdLogout,
+  cmdScan,
+  cmdSetup,
+  cmdToggleEngine,
+} from '../lib/hub-cli.mjs'
 
-命令：
-  engines                                 列出家族引擎：引擎 id、宿主、npm 包与已安装版本、agent CLI 是否
-                                          检测到（版本）、默认端口、数据目录、onenat CLI
-  start [--engine <id>] [service 参数…]    启动某个引擎的 Web 服务；缺省 --engine 时选第一个检测到
-                                          agent CLI 的引擎；--engine 之后的其余参数原样透传给该包的
-                                          server/service.mjs（如 --port 3081 --data-dir … --config …）
-  status [--engine <id>]                  对本机各引擎已运行的服务做健康检查（读数据目录 config.json
-                                          的端口，GET /healthz）
-  onenat <engine> <login|status|logout|logs> […]   转调该包的 <engine>-onenat CLI（stdio 继承，
-                                          支持交互式设备码登录）
-  contract [--target <dir>]               跑契约一致性套件；缺省对 packages/ 下每个 CLI 型包各跑一遍，
-                                          汇总通过/失败数
-  check                                   共享模块漂移 + 契约快照漂移校验（= scripts/check-sync.mjs）
-  sync                                    重新分发共享模块与契约快照到各包（= scripts/sync-all.mjs）
+const HELP = `agent-web-service <command> — CLI Agent 统一节点服务（1 次绑定 = 1 条 oneNat 隧道 = 多应用端口映射）
+
+常用命令（推荐）：
+  setup [--engine auto|all|…] [--skip-login] [--uninstall]
+                                          一键安装并启动唯一后台服务（launchd / systemd），
+                                          自动探测本机 CLI 应用并引导绑定 oneNat
+  login  [--server URL] [--name 节点名]   节点级一键绑定 oneNat（仅需登录 1 次，托管全部启用应用）
+  logout                                  解绑本机 oneNat 隧道并吊销托管密钥
+  status [--json]                         查看本机隧道状态、各应用端口与公网 API 入口
+  scan                                    扫描新安装的 agent CLI 并自动热同步到 oneNat（无需重登）
+  enable <engine> / disable <engine>      启停某个 CLI 应用并热同步到 oneNat
+  hub [--port 3079]                       前台运行统一 Hub 守护进程（本地控制台 http://127.0.0.1:3079）
+
+其他与兼容命令：
+  engines                                 列出家族引擎（CLI 探测、默认端口、数据目录）
+  start [--engine <id>] [service 参数…]    单独前台启动某个引擎的 Web 服务
+  onenat <login|status|logout>            等价于节点级 login/status/logout（传 <engine> 则兼容旧单引擎 CLI）
+  contract [--target <dir>]               跑契约一致性套件
+  check                                   共享模块漂移 + 契约快照漂移校验
+  sync                                    重新分发共享模块与契约快照到各包
   version | help
 
-退出码约定：未知引擎 2；引擎已知但包未安装 1；其余跟随被转调的子进程。
+说明：DSH 插件继续在 DSH 宿主内使用独立 oneNat 隧道，不由本 Hub 托管。
 `
 
 function fail(msg, code) {
@@ -133,12 +147,14 @@ function cmdStart(argv) {
   })
 }
 
-/** status [--engine <id>]：只读探测 /healthz */
+/** status [--engine <id>]：优先展示统一 Hub + oneNat 单隧道视图；Hub 未运行时回退逐端口 /healthz 探测 */
 async function cmdStatus(argv) {
   let only = null
   if (argv[0] === '--engine' || argv[0]?.startsWith('--engine=')) {
     only = argv[0].startsWith('--engine=') ? argv[0].slice('--engine='.length) : argv[1]
     if (!engineById(only)) fail(`错误：未知引擎：${only}。可用引擎：${ENGINES.map(e => e.id).join('、')}`, 2)
+  } else {
+    if (await cmdHubStatus(argv)) process.exit(0)
   }
   const engines = only ? [engineById(only)] : cliEngines()
   let anyRunning = false
@@ -178,14 +194,26 @@ async function cmdStatus(argv) {
   process.exit(0)
 }
 
-/** onenat <engine> <sub> […]：转调 <包>/server/onenat-cli.mjs */
-function cmdOnenat(argv) {
-  const [engineId, ...rest] = argv
-  if (!engineId) {
-    fail(`用法：agent-web-service onenat <engine> <login|status|logout|logs> […]\n可用引擎：${ENGINES.map(e => e.id).join('、')}`, 2)
+/** onenat [engine] <login|status|logout|logs>：不指定引擎时直接走节点级单隧道绑定，指定引擎则兼容旧单引擎 CLI */
+async function cmdOnenat(argv) {
+  const [first, ...rest] = argv
+  if (!first || first === 'login' || first === 'bind') {
+    await cmdLogin(first ? rest : [])
+    return
   }
+  if (first === 'logout' || first === 'unbind') {
+    await cmdLogout(rest)
+    return
+  }
+  if (first === 'status') {
+    if (!(await cmdHubStatus(rest))) {
+      console.log('Hub 未运行；请运行 `agent-web-service setup` 或 `agent-web-service login`。')
+    }
+    return
+  }
+  const engineId = first
   const engine = engineById(engineId)
-  if (!engine) fail(`错误：未知引擎：${engineId}。可用引擎：${ENGINES.map(e => e.id).join('、')}`, 2)
+  if (!engine) fail(`错误：未知引擎：${engineId}。提示：节点级绑定请直接运行 \`agent-web-service login\``, 2)
   if (engine.kind === 'dsh-plugin') {
     fail([
       `错误：${engine.id} 的 oneNat CLI 随 DSH 插件装进 DSH 宿主后可用（bin 名 ${engine.onenatCli}）。`,
@@ -213,6 +241,29 @@ function runScript(scriptName, argv) {
 const [, , command, ...rest] = process.argv
 
 switch (command || 'help') {
+  case 'setup':
+    await cmdSetup(rest)
+    break
+  case 'hub':
+    await cmdHub(rest)
+    break
+  case 'login':
+  case 'bind':
+    await cmdLogin(rest)
+    break
+  case 'logout':
+  case 'unbind':
+    await cmdLogout(rest)
+    break
+  case 'scan':
+    await cmdScan(rest)
+    break
+  case 'enable':
+    await cmdToggleEngine(rest, true)
+    break
+  case 'disable':
+    await cmdToggleEngine(rest, false)
+    break
   case 'engines':
     cmdEngines()
     break
@@ -223,7 +274,7 @@ switch (command || 'help') {
     await cmdStatus(rest)
     break
   case 'onenat':
-    cmdOnenat(rest)
+    await cmdOnenat(rest)
     break
   case 'contract':
     runScript('contract-all.mjs', rest)

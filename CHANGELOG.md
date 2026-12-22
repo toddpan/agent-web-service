@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — 2026-12-22
+
+- **统一节点 Hub 守护进程 + 单 oneNat 隧道多应用端口映射**：
+  - 新增 `lib/hub.mjs`、`lib/hub-relay.mjs`、`lib/hub-cli.mjs`、`lib/onenat-tunnel.mjs`：单进程托管本机全部已启用的 CLI 引擎（ZCode / Claude Code / Codex / PI / OpenCode 及未来扩展；DSH 插件保持独立隧道），全机只需执行 **1 次** `agent-web-service login`、占用 **1 条** oneNat 隧道，每个应用自动占 1 个端口映射并关联 oneNat 管理员维护的公共应用模板、各自独立持有 `Mapping.Auth` 密钥。
+  - 新增极简命令：`agent-web-service setup`（单后台服务 `launchd`/`systemd` + 交互式一键绑定引导）、`login` / `logout`、`status`（隧道与全应用公网入口总览）、`scan`（新装 CLI 后一键热同步，无需重登）、`enable/disable <engine>`、`hub`（本地管理台 `http://127.0.0.1:3079`）。
+  - 简化 `scripts/install.sh` 为单一 Hub 后台服务安装器，并自动停用旧版逐引擎常驻服务。
+  - 共享模块 `packages/onenat-relay/src/{relay,tunnel}.mjs` 支持 `ONENAT_RELAY_MANAGED_BY=hub` 防重复隧道与多映射热同步，已同步分发到全部 5 个 CLI 插件包。
+
 ## 0.3.0 — 2026-12-17
 
 - **纳入第六个引擎 `opencode`（opencode CLI）**：新建 `opencode-cli-web-service@0.1.0` 并入——`packages/opencode-cli-web-service`（workspace 成员 + 伞包依赖精确 0.1.0；npm 名用 `opencode-cli-web-service`，因 `opencode-web-service` 已被第三方占用；GitHub 仓名仍为 `toddpan/opencode-web-service`）。opencode 宿主能力（对 1.19.6 实测）：`opencode serve`（HTTP + SSE）经 `OpencodeEngine` 适配；权限预设如实映射内置 agent（plan|read-only → plan，其余 → build，不放宽/收紧宿主权限）；systemPrompt 经旧版 message 端点 per-message `system` 逐轮携带；goal 501 降级（宿主无目标运行时）；压缩/计划模式/中断/会话级模型与 variant 原生。契约 **113/113**、单测 154/154；独立仓库初始提交 d2eadad。
