@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 — 2026-12-22
+
+- 修复 `agent-web-service login`（含热绑定与离线预绑定）在轮询 oneNat `/api/device/token` 时兼容服务端返回的 `status: "authorization_pending"` 与 `"slow_down"`（线上 `natpass.yikaihui.com` 实测发现并回归单测覆盖）。
+
 ## 0.4.0 — 2026-12-22
 
 - **统一节点 Hub 守护进程 + 单 oneNat 隧道多应用端口映射**：

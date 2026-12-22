@@ -61,7 +61,8 @@ test('HubOnenatRelay binds once and syncs multiple CLI apps onto one tunnel', as
     { slot: 'claude-code', app_key: 'claude-code', app_name: 'Claude Code', app_type: 'agent-web-service', protocol: 'https', local_port: 3082, api_key: 'cc_k1' },
   ]
 
-  const fetcher = async (url, init = {}) => {
+    let tokenPollCount = 0
+    const fetcher = async (url, init = {}) => {
     const body = init.body ? JSON.parse(init.body) : undefined
     requests.push({ url: String(url), method: init.method || 'GET', headers: init.headers, body })
     if (String(url).endsWith('/api/device/code')) {
@@ -75,6 +76,10 @@ test('HubOnenatRelay binds once and syncs multiple CLI apps onto one tunnel', as
       }), { status: 200 })
     }
     if (String(url).endsWith('/api/device/token')) {
+      tokenPollCount++
+      if (tokenPollCount === 1) {
+        return new Response(JSON.stringify({ status: 'authorization_pending', interval: 3 }), { status: 200 })
+      }
       return new Response(JSON.stringify({
         status: 'approved',
         device_token: 'ond-hub-secret-token',
@@ -135,7 +140,11 @@ test('HubOnenatRelay binds once and syncs multiple CLI apps onto one tunnel', as
     assert.equal(started.pending?.userCode, 'ABCD-1234')
     assert.equal(requests[0].body.app_type, 'agent-web-service')
 
-    // 2. Approve poll -> seals token + bootstraps 2 apps on 1 tunnel
+    // 2. First poll receives authorization_pending (must stay awaiting_approval), second poll approves
+    await relay.pollOnce()
+    const stPending = await relay.status()
+    assert.equal(stPending.phase, 'awaiting_approval')
+    assert.equal(stPending.error, '')
     await relay.pollOnce()
     const st1 = await relay.status()
     assert.equal(st1.bound, true)
