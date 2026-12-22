@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.7 — 2026-12-23
+
+- 修复 Linux 下 `agent-web-service setup` / 一键安装脚本在 root SSH、无用户 systemd 会话（如容器）环境报 `Failed to connect to bus: No medium found` 而安装失败的问题：新增三级回落——systemd 用户服务不可用时自动改用系统级 systemd 服务（root + 系统 systemd 在运行时），两者均不可用（容器）时回落为 nohup 后台常驻进程并写入 `~/.agent-web-service/hub.pid`；`--uninstall` 同步清理三种形态。
+
 ## 0.4.5 — 2026-12-22
 
 - 修复 macOS 重复运行 `agent-web-service setup` / 一键安装脚本升级时 `launchctl bootout` 异步卸载尚未完成就执行 `launchctl bootstrap` 触发 `Bootstrap failed: 5: Input/output error` 的竞态问题（增加等待卸载完成、XML 转义、`enable` 与退避重试）。
