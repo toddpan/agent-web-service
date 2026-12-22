@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2 — 2026-12-22
+
+- 升级一键在线安装脚本 `scripts/install.sh`（参考 OpenClaw 体验）：支持无 Node.js 环境自动安装用户级 Node.js LTS（免 `sudo`）、自动回落 `~/.local` 前缀与干净缓存避免权限报错、`curl ... | bash` 管道下自动接管 `/dev/tty` 引导交互式 1 次绑定 oneNat。
+- 重写中英文 `README.md` / `README.en.md`，聚焦一键安装、30 秒上手与单隧道多应用架构（并补齐 6 引擎完整清单）。
+
 ## 0.4.1 — 2026-12-22
 
 - 修复 `agent-web-service login`（含热绑定与离线预绑定）在轮询 oneNat `/api/device/token` 时兼容服务端返回的 `status: "authorization_pending"` 与 `"slow_down"`（线上 `natpass.yikaihui.com` 实测发现并回归单测覆盖）。

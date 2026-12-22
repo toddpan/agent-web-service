@@ -1,161 +1,140 @@
 # agent-web-service
 
-The unified project of the `*-web-service` plugin family: exposing agent hosts
-(**ZCode / Claude Code / Codex / DSH**) as **one shared HTTP + SSE REST API**. This
-repository is the family's monorepo umbrella — contract suite, shared modules and the
-plugin packages in one place — plus a unified launcher CLI, `agent-web-service`.
+<p align="center">
+  <a href="https://github.com/toddpan/agent-web-service/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/toddpan/agent-web-service/ci.yml?branch=main&style=flat-square&label=ci" alt="CI"></a>
+  <a href="https://www.npmjs.com/package/agent-web-service"><img src="https://img.shields.io/npm/v/agent-web-service?style=flat-square&label=npm" alt="npm version"></a>
+  <a href="https://nodejs.org"><img src="https://img.shields.io/badge/node-%3E%3D18-brightgreen?style=flat-square" alt="Node.js >= 18"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="License: MIT"></a>
+</p>
 
-- One route table (101 baseline routes), one response-envelope and shape contract,
-  implemented per host;
-- Consistency is **verifiable**: the contract suite runs **14 suites / 113 checks**
-  against every CLI-type plugin;
-- Shared modules (system-prompt store, model-config admin face, oneNat public relay)
-  are maintained once here and distributed **byte-identically** into each plugin.
+Expose every CLI AI agent on your machine (**PI / Claude Code / Codex / OpenCode / ZCode**) through **one unified HTTP + SSE REST API**, managed by **1 background Hub service, 1 `oneNat` login, and 1 tunnel with per-app HTTPS mappings** — ready for [WorkBuddy / CrewMate](https://crewmate.yikaihui.com) out of the box.
 
-> [中文说明](README.md)
+- **One-line install**: automatically provisions Node.js >= 18 if missing (no `sudo` required), detects installed agent CLIs, and registers **a single** background service (`launchd` on macOS / `systemd --user` on Linux);
+- **One-time binding**: run `agent-web-service login` **once per machine** — occupies **1 `oneNat` tunnel** where each enabled agent gets its own HTTPS port mapping, isolated API key, and links to the admin-maintained shared app template (zero duplicate apps);
+- **Zero-relogin expansion**: install a new CLI later (e.g. `codex`, `opencode`, `pi`) and run `agent-web-service scan` to hot-sync it onto your live tunnel;
+- **Verifiable parity**: all engines implement the same 101-route baseline contract, validated by **14 suites / 113 automated checks**.
 
-## Packages
+> [中文说明](README.md) · [Interface Contract](docs/INTERFACE-CONTRACT.md) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
 
-| Directory | Host | Version | npm package | Standalone repo | Capability notes |
-| --- | --- | --- | --- | --- | --- |
-| `packages/zcode-web-service` | ZCode | 0.4.0 | `zcode-web-service` | `toddpan/zcode-web-service` | goal/plan/compact implemented natively over the ZCode protocol; app-registration (APP task index) is ZCode-specific; `PUT /models/default` returns 501; teamMode never supported |
-| `packages/claude-code-web-service` | Claude Code | 0.3.0 | `claude-code-web-service` | `toddpan/claude-code-web-service` | True session rename (`/rename`); global default model writable (`config.defaultModel`); stats include real USD cost `costUsd`; goal/teamMode/app-registration unsupported by the host (501 / always false) |
-| `packages/codex-web-service` | Codex | 0.1.0 | `codex-web-service` | `toddpan/codex-web-service` | Wraps the OpenAI Codex CLI (`codex app-server`) into the same HTTP + SSE API |
-| `packages/pi-web-service` | PI | 0.4.0 | `pi-web-service` | `toddpan/pi-web-service` | Wraps PI (`pi --mode rpc`) into the same HTTP + SSE API; session systemPrompt applies natively via expected-state + child restart; also keeps WorkBuddy node onboarding and the legacy `/onenat/*` line |
-| `packages/dsh-web-service` | DSH (DeepSeek Harness) | 0.10.4 | `dsh-web-service` | `toddpan/dsh-webapi` | **Contract baseline plugin** (BSD-3-Clause); ships as a DSH plugin; systemPrompt / teamMode / goal / global default model natively supported |
-| `packages/web-service-shared` | — (shared module) | 0.1.0 | (not published) | — | Session-level system-prompt store & routes, `/model-config` admin face, relay-key adapter |
-| `packages/onenat-relay` | — (shared module) | 0.1.0 | (not published) | — | oneNat public relay: device-code binding, managed tunnel, admin routes, settings page fragment, terminal CLI |
-| `packages/web-service-contract` | — (contract suite) | 0.1.1 | (not published) | — | Contract conformance suite baselined on dsh-web-service@0.10.4 (113 checks) |
+---
 
-The authoritative source for semantic differences is each package README's
-"语义差异" (semantic differences) section plus `docs/INTERFACE-CONTRACT.md`; the table
-above is a quick reference only.
+## Install
+
+Supports **macOS, Linux, and WSL2**. Provisions Node.js >= 18 when needed, installs `agent-web-service`, starts the unified Hub service, and guides you through one-click `oneNat` binding:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash
+```
+
+Already have Node.js >= 18? Install via npm directly:
+
+```bash
+npm install -g agent-web-service@latest
+agent-web-service setup
+```
+
+<details>
+<summary>Installer options (select engines, non-interactive, custom mirror, uninstall)</summary>
+
+```bash
+# Enable specific engines (comma-separated)
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --engine claude-code,codex,pi
+
+# Custom oneNat server & node name
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --server https://natpass.yikaihui.com --name MyMac
+
+# Non-interactive install (skip oneNat login prompt)
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --skip-login
+
+# Preview plan without making changes
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --dry-run
+
+# Stop & remove background services (keeps ~/.agent-web-service data)
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --uninstall
+```
+
+</details>
+
+---
 
 ## Quick start
 
-### One-line online install (recommended)
+On a fresh install, the installer prompts you to bind `oneNat` immediately. You can also run these commands anytime:
 
 ```bash
-# Requires Node >= 18 and npm. Detects local agent CLIs (zcode / claude / codex),
-# installs the umbrella plus matching plugin packages globally, registers a
-# resident service (macOS launchd / Linux systemd --user) and health-checks.
-curl -fsSL "$(npm view agent-web-service dist.tarball)" | tar -xzO package/scripts/install.sh | bash -s --
+# 1. Bind this machine to oneNat (once per machine — 1 browser click)
+agent-web-service login
 
-# Useful variants:
-#   pick engines (comma separated)  ... | bash -s -- --engine claude-code
-#   all three plugins               ... | bash -s -- --engine all
-#   expose to LAN (careful)         ... | bash -s -- --remote
-#   preview only                    ... | bash -s -- --dry-run
-#   stop & remove services (data kept) ... | bash -s -- --uninstall
-```
-
-### Manual install
-
-```bash
-# Install the umbrella globally (pulls the three CLI-type plugins as dependencies)
-npm i -g agent-web-service
-
-# See which engines are usable on this machine (agent CLI detected, ports, data dirs)
-agent-web-service engines
-
-# Start one engine's web service (extra args pass through to its server/service.mjs)
-agent-web-service start --engine claude-code --port 3082
-
-# Without --engine, the first engine whose agent CLI is detected is used
-agent-web-service start
-
-# Health probe (reads each data dir's config.json port, GET /healthz)
+# 2. Check tunnel health, local ports, and public HTTPS API URLs for all apps
 agent-web-service status
 
-# oneNat public relay (interactive device-code login; stdio inherited)
-agent-web-service onenat zcode login
-
-# Run the contract suite for every CLI-type plugin (113 checks each)
-agent-web-service contract
+# 3. Installed another CLI later? Detect & hot-sync onto the existing tunnel (no relogin)
+agent-web-service scan
 ```
 
-Data dirs and default ports: zcode → `~/.zcode/zcode-web-service` (3081),
-claude-code → `~/.claude/claude-code-web-service` (3082),
-codex → `~/.codex/codex-web-service` (3083),
-pi → `~/.pi/pi-web-service` (3091),
-opencode → `~/.opencode/opencode-web-service` (3084),
-dsh → managed by the DSH host (plugin form; cannot be `start`-ed here — see
-`packages/dsh-web-service/INSTALL.md`).
+Day-to-day commands:
 
-## How "interface parity" is verified
+```bash
+agent-web-service enable codex      # Enable an app and hot-sync to oneNat
+agent-web-service disable zcode     # Disable an app and remove its mapping
+agent-web-service logout            # Unbind the tunnel and revoke managed keys
+agent-web-service engines           # Inspect all family engines & detected CLIs
+```
 
-1. **Contract suite**: `packages/web-service-contract` baselines on
-   dsh-web-service@0.10.4 and checks the route table (101 routes), response envelope
-   and shape contracts (systemPrompt / teamMode / questions.source / model-config /
-   OpenAPI / onenat-relay …) — **14 suites / 113 checks**. Re-run inside any plugin:
-   `node test/contract/run.mjs --target .`
-2. **Byte-identical shared modules**: `packages/web-service-shared/src` and
-   `packages/onenat-relay/src` are distributed into each plugin's `server/shared/` and
-   `server/onenat-relay/`; `npm run check` compares byte-by-byte and flags any
-   hand-edit of vendored copies.
-3. **Contract snapshot drift check**: each plugin's `test/contract/` is a
-   self-contained snapshot of the contract package; `npm run check` regenerates it and
-   compares file-by-file.
+A lightweight local Control UI is also available at [`http://127.0.0.1:3079`](http://127.0.0.1:3079) for one-click binding, toggling apps, scanning newly installed CLIs, and copying public API endpoints.
 
-## Repository layout
+---
+
+## How it fits together
 
 ```text
-agent-web-service/
-├── bin/agent-web-service.mjs      # Unified launcher CLI (thin shell)
-├── lib/engines.mjs                # Engine table (data-driven: host/pkg/port/data dir/CLI detection)
-├── scripts/                       # import-plugins / sync-* / check-sync / test-all / contract-all
-├── packages/
-│   ├── zcode-web-service/         # Imported plugin package (with vendored shared modules & contract snapshot)
-│   ├── claude-code-web-service/
-│   ├── codex-web-service/         # Codex CLI plugin
-│   ├── pi-web-service/            # PI CLI plugin
-│   ├── opencode-cli-web-service/  # opencode CLI plugin
-│   ├── dsh-web-service/           # Baseline plugin, vendored as-is (BSD-3-Clause, not a workspace member)
-│   ├── web-service-shared/        # Host-agnostic shared modules (single source of truth)
-│   ├── onenat-relay/              # oneNat relay shared module (single source of truth)
-│   └── web-service-contract/      # Contract conformance suite
-├── test/                          # Umbrella tests (engine table, CLI, smoke, scripts, contract shape)
-├── docs/                          # INTERFACE-CONTRACT / ARCHITECTURE / RELEASING / PROVENANCE
-├── README.md / README.en.md / CHANGELOG.md / LICENSE
-└── .github/workflows/ci.yml       # Node 20/22/24 matrix (fully offline)
+One machine (1x agent-web-service setup + 1x agent-web-service login)
+ └── agent-web-service Hub (1 background daemon, 1 oneNat tunnel)
+      ├── :3082  Claude Code  ──▶ https://cc-xxxx.natpass.yikaihui.com/api/v1   ──▶ Shared App: Claude Code
+      ├── :3083  Codex        ──▶ https://cdx-xxxx.natpass.yikaihui.com/api/v1  ──▶ Shared App: Codex
+      ├── :3091  PI           ──▶ https://pi-xxxx.natpass.yikaihui.com/api/v1   ──▶ Shared App: PI
+      ├── :3084  OpenCode     ──▶ https://oc-xxxx.natpass.yikaihui.com/api/v1   ──▶ Shared App: OpenCode
+      └── :3081  ZCode        ──▶ https://zc-xxxx.natpass.yikaihui.com/api/v1   ──▶ Shared App: ZCode
+                                                                                    │
+                                                                                    ▼
+                                                  CrewMate / WorkBuddy discovers every Node → App cleanly
+
+(The DSH plugin runs inside the DSH host with its own dedicated tunnel, reusing the shared DSH App template.)
 ```
+
+- **Unified state dir**: `~/.agent-web-service/` stores the single `config.json`, `relay-seal.key`, `onenat/relay.json`, and `onenat-client` binary.
+- **Per-app credential isolation**: each running CLI engine holds its own managed API key sealed into `Mapping.Auth` on `oneNat`; shared app templates are maintained centrally by admins.
+
+---
+
+## Supported apps & packages
+
+| Engine ID | App | Default Port | Data Directory | npm Package (Version) | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `claude-code` | **Claude Code** | `3082` | `~/.claude/claude-code-web-service` | `claude-code-web-service` (`0.3.0`) | Wraps `claude` CLI; native session rename, writable default model, USD cost stats |
+| `codex` | **Codex** | `3083` | `~/.codex/codex-web-service` | `codex-web-service` (`0.1.0`) | Wraps OpenAI `codex app-server` CLI |
+| `pi` | **PI** | `3091` | `~/.pi/pi-web-service` | `pi-web-service` (`0.4.0`) | Wraps `pi --mode rpc`; native session `systemPrompt` |
+| `opencode` | **OpenCode** | `3084` | `~/.opencode/opencode-web-service` | `opencode-cli-web-service` (`0.1.0`) | Wraps `opencode serve` (HTTP + SSE); native compact, plan mode, and interrupt |
+| `zcode` | **ZCode** | `3081` | `~/.zcode/zcode-web-service` | `zcode-web-service` (`0.4.0`) | Wraps ZCode CLI / macOS App; native goal / plan / compact |
+| `dsh` | **DSH** | Host-managed | Host-managed | `dsh-web-service` (`0.10.4`) | **Contract baseline plugin** (BSD-3-Clause); installed inside the DSH host with its own tunnel (`packages/dsh-web-service/INSTALL.md`) |
+
+Internal packages (not published separately): `packages/web-service-shared`, `packages/onenat-relay`, `packages/web-service-contract` (14 suites / 113 checks).
+
+---
 
 ## Development
 
 ```bash
-npm install           # workspace links (zero external dependencies, offline)
-npm test              # node --test: root test/ + every workspace package
-npm run test:contract # 113 contract checks per imported CLI-type plugin
-npm run sync          # re-distribute shared modules & contract snapshots
-npm run check         # drift check (shared modules + contract snapshots)
-npm run engines       # agent-web-service engines
+npm install            # Link workspaces (zero external runtime dependencies)
+npm test               # Run all tests across root & workspaces
+npm run test:contract  # Run 113 contract checks per CLI plugin
+npm run sync           # Sync shared modules & contract snapshots into plugins
+npm run check          # Verify zero drift for shared modules & contract snapshots
 ```
 
-Import/refresh plugin packages from their standalone repos (read-only on the source,
-idempotent, updates `docs/PROVENANCE.md`):
-
-```bash
-node scripts/import-plugins.mjs zcode-web-service=../zcode-web-service           # worktree mode
-node scripts/import-plugins.mjs dsh-web-service=../dsh-webapi --archive          # committed HEAD only
-```
-
-**Adding a new host plugin** (say `foo-web-service`): follow the checklist in
-`docs/ARCHITECTURE.md` — implement the programmatic entries from contract section 4
-(`server/app.mjs`, `test/fake-engine.mjs`, `test/harness.mjs`), `server/onenat-cli.mjs`,
-`npm test = node --test`; then register it in the root workspaces/dependencies, the
-engine table and this README, and run `npm run sync && npm run check && npm test`
-until 113/113.
-
-## Relationship with the plugin packages
-
-The launcher is a **unified entry point only**; it does not replace each plugin's own
-installation path — launchd, install.sh, config.json fields, skills directories are
-documented in each package's own README (`packages/<pkg>/README.md`). The plugin
-packages are still published to npm from their standalone repos; this monorepo is the
-unified view and the main venue for further development (see `docs/RELEASING.md`).
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for adding new agent engines and [docs/RELEASING.md](docs/RELEASING.md) for the release process.
 
 ## License
 
-Umbrella and the zcode / claude-code / codex plugins: MIT (see LICENSE).
-`packages/dsh-web-service`: BSD-3-Clause, its own LICENSE file is preserved in the
-package.
+Umbrella and `zcode` / `claude-code` / `codex` / `pi` / `opencode` plugins: **MIT** ([LICENSE](LICENSE)).
+`packages/dsh-web-service`: **BSD-3-Clause** (original license preserved in package).
