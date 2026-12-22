@@ -63,7 +63,7 @@ while [[ $# -gt 0 ]]; do
     --uninstall) UNINSTALL=1; shift;;
     --dry-run) DRY_RUN=1; shift;;
     -h|--help) usage;;
-    *) echo "未知参数: $1（-h 看用法）"; exit 1;;
+    *) echo "未知参数: ${1}（-h 看用法）"; exit 1;;
   esac
 done
 
