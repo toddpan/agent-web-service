@@ -86,7 +86,7 @@ resolve_engines() {
     *)
       local IFS=','
       for id in $mode; do
-        case " $ENGINE_IDS " in *" $id "*) out="$out $id";; *) die "未知引擎: $id（可选: $ENGINE_IDS）";; esac
+        case " $ENGINE_IDS " in *" $id "*) out="$out $id";; *) die "未知引擎: ${id}（可选: ${ENGINE_IDS}）";; esac
       done;;
   esac
   echo "$out"
@@ -107,9 +107,9 @@ case "$OS" in
 esac
 
 echo "agent-web-service 家族安装器"
-echo "  系统: $OS（服务托管: $SERVICE_KIND） | Node: $(node -v) | 插件版本: $PLUGIN_VERSION"
+echo "  系统: ${OS}（服务托管: ${SERVICE_KIND}） | Node: $(node -v) | 插件版本: $PLUGIN_VERSION"
 if [[ "$UNINSTALL" == "1" ]]; then echo "  模式: 卸载（只停服务，数据目录保留）"; else echo "  引擎: $ENGINES"; fi
-[[ -n "$PORT_OPT" ]] && echo "  端口: $PORT_OPT（透传各插件安装器）"
+[[ -n "$PORT_OPT" ]] && echo "  端口: ${PORT_OPT}（透传各插件安装器）"
 [[ "$REMOTE_OPT" == "1" ]] && warn "已选 --remote：将监听 0.0.0.0 并允许远程访问，API 可驱动智能体在本机执行命令，请确认网络安全。"
 echo
 
@@ -177,7 +177,7 @@ for id in $ENGINES; do
   pkg="$(pkg_of "$id")"; root="$NPM_ROOT/$pkg"
   say "[$id] $pkg"
   if [[ ! -d "$root" ]]; then
-    warn "[$id] 未找到安装目录 $root（npm 安装异常？），跳过"; FAILED="$FAILED $id"; continue
+    warn "[$id] 未找到安装目录 ${root}（npm 安装异常？），跳过"; FAILED="$FAILED $id"; continue
   fi
   if [[ "$SERVICE_KIND" == "launchd" ]]; then
     if [[ -f "$root/scripts/install.sh" ]]; then
@@ -208,7 +208,7 @@ Environment=PATH=$PATH
 WantedBy=default.target
 UNIT
     systemctl --user daemon-reload
-    systemctl --user enable --now "$pkg.service" && echo "    ✓ systemd 用户服务已启动: $pkg.service（端口 $port）"
+    systemctl --user enable --now "$pkg.service" && echo "    ✓ systemd 用户服务已启动: $pkg.service（端口 ${port}）"
     warn "[$id] Linux 提示：服务默认不强制 API Key（仅监听 127.0.0.1）。请尽快打开 http://127.0.0.1:$port$( [[ "$id" == zcode ]] && echo /api/v1)/settings/api-keys 创建 Key 并开启鉴权"
   else
     warn "[$id] 当前平台无 launchd/systemd，未注册常驻服务。手动启动: node $root/server/service.mjs --data-dir $(dir_of "$id") --port $(port_of "$id")"
@@ -227,7 +227,7 @@ for id in $ENGINES; do
     echo "  ✓ $id: http://127.0.0.1:$port  （文档 http://127.0.0.1:$port/api/v1/docs）"
     OK_LIST="$OK_LIST $id"
   else
-    echo "  ✗ $id: 未就绪（端口 $port；安装日志见上方，macOS 另见 $(dir_of "$id")/logs/launchd.err.log）"
+    echo "  ✗ $id: 未就绪（端口 ${port}；安装日志见上方，macOS 另见 $(dir_of "$id")/logs/launchd.err.log）"
   fi
 done
 
