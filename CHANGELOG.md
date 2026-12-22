@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5 — 2026-12-22
+
+- 修复 macOS 重复运行 `agent-web-service setup` / 一键安装脚本升级时 `launchctl bootout` 异步卸载尚未完成就执行 `launchctl bootstrap` 触发 `Bootstrap failed: 5: Input/output error` 的竞态问题（增加等待卸载完成、XML 转义、`enable` 与退避重试）。
+
 ## 0.4.4 — 2026-12-22
 
 - 明确两层能力定位（不绑定 oneNat 开箱即用）：
