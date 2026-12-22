@@ -1,23 +1,25 @@
 #!/bin/bash
-# agent-web-service 一键安装脚本（参考 OpenClaw 风格：自动补齐 Node.js → 全局安装 → 单 Hub 后台服务 → 引导 1 次绑定 oneNat）
+# agent-web-service 一键安装脚本
+# 核心功能：自动补齐 Node.js → 安装并启动统一 Web Service（把 PI/Claude Code/Codex/OpenCode/ZCode 暴露为 HTTP+SSE API，无需 oneNat 即可使用）
+# 可选功能：传入 --login 或安装后随时运行 `agent-web-service login`，用 1 条 oneNat 隧道把本地 API 映射到外网
 #
 # 一键安装（macOS / Linux / WSL2）：
 #   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash
 #
 # 带参数示例：
-#   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --skip-login
 #   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --engine claude-code,codex,pi
-#   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --server https://natpass.yikaihui.com --name MyMac
+#   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --login
+#   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --login --server https://natpass.yikaihui.com --name MyMac
 #   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --uninstall
 #
 # 常用选项：
 #   --engine auto|all|zcode[,claude-code][,codex][,pi][,opencode]   指定启用引擎（默认 auto 自动探测）
 #   --version <ver>      指定安装版本（默认 latest）
-#   --server <URL>       指定 oneNat 服务端地址（默认 https://natpass.yikaihui.com）
-#   --name <节点名>       指定在 oneNat / WorkBuddy 中显示的节点名（默认本机主机名）
+#   --login              安装完成后顺便绑定 oneNat（把本地 API 映射到外网；默认不绑定，纯本地开箱即用）
+#   --server <URL>       配合 --login 指定 oneNat 服务端地址（默认 https://natpass.yikaihui.com）
+#   --name <节点名>       配合 --login 指定节点显示名（默认本机主机名）
 #   --registry <URL>     指定 npm 镜像源（例如 https://registry.npmmirror.com）
-#   --skip-login         安装完成后跳过交互式 oneNat 绑定引导（等价 --no-prompt）
-#   --uninstall          停止并移除 Hub 与旧版逐引擎后台服务（数据目录保留）
+#   --uninstall          停止并移除后台服务（数据目录保留）
 #   --dry-run            仅预览执行计划，不做实际修改
 #   -h, --help           显示帮助
 
@@ -48,6 +50,7 @@ SERVER_OPT="${ONENAT_RELAY_URL:-}"
 NAME_OPT=""
 NPM_REGISTRY="${NPM_REGISTRY:-}"
 SKIP_LOGIN=0
+WITH_LOGIN=0
 UNINSTALL=0
 DRY_RUN=0
 
@@ -69,6 +72,7 @@ while [[ $# -gt 0 ]]; do
     --registry)       NPM_REGISTRY="${2:-}"; shift 2 ;;
     --registry=*)     NPM_REGISTRY="${1#*=}"; shift ;;
     --skip-login|--no-prompt) SKIP_LOGIN=1; shift ;;
+    --login)          WITH_LOGIN=1; shift ;;
     --uninstall)      UNINSTALL=1; shift ;;
     --dry-run)        DRY_RUN=1; shift ;;
     -h|--help)        usage ;;
@@ -195,8 +199,8 @@ if [[ "$DRY_RUN" == "1" ]]; then
     echo "  1. 检查/自动安装 Node.js >= 18（当前: $(command -v node >/dev/null 2>&1 && node -v || echo '未安装')）"
     echo "  2. 全局安装 agent-web-service@${PKG_VERSION}（无 root 权限时自动安装到 ~/.local）"
     echo "  3. 清理旧版逐引擎常驻服务（若存在）"
-    echo "  4. 运行 agent-web-service setup --engine ${ENGINE_MODE}（注册单一 Hub 服务并自动探测本机 CLI）"
-    [[ "$SKIP_LOGIN" == "1" ]] || echo "  5. 交互式引导执行 1 次 oneNat 绑定（单隧道映射本机全部应用）"
+    echo "  4. 运行 agent-web-service setup --engine ${ENGINE_MODE}（注册单一后台服务，开启本机全部已装 CLI 的 Web Service API）"
+    [[ "$WITH_LOGIN" == "1" ]] && echo "  5. 绑定 oneNat（可选：单隧道将本地 API 映射到外网）" || echo "  5. 本地 API 开箱即用（如需公网映射，后续随时运行 agent-web-service login）"
   fi
   exit 0
 fi
@@ -256,16 +260,15 @@ step "[3/4] 迁移旧版逐引擎服务（若有）"
 cleanup_legacy_services
 ok "后台服务检查完成"
 
-# ---------- 4/4 初始化单 Hub 后台服务 + 引导绑定 oneNat ----------
-step "[4/4] 启动统一 Hub 后台服务并探测本机 CLI 应用"
+# ---------- 4/4 初始化单 Hub 后台服务（本地 API 即刻可用；传 --login 时同步绑定 oneNat） ----------
+step "[4/4] 启动统一后台服务并开启本机 Web Service API"
 SETUP_ARGS=(setup --engine "$ENGINE_MODE")
 [[ -n "$SERVER_OPT" ]] && SETUP_ARGS+=(--server "$SERVER_OPT")
 [[ -n "$NAME_OPT" ]] && SETUP_ARGS+=(--name "$NAME_OPT")
+[[ "$WITH_LOGIN" == "1" ]] && SETUP_ARGS+=(--login)
 [[ "$SKIP_LOGIN" == "1" ]] && SETUP_ARGS+=(--skip-login)
 
-# 当通过 `curl ... | bash` 管道执行时，stdin 是管道而不是终端；
-# 若未指定 --skip-login 且存在 /dev/tty，将 setup 接入 /dev/tty 以支持直接回车完成 oneNat 绑定。
-if [[ "$SKIP_LOGIN" != "1" && ! -t 0 && -r /dev/tty ]]; then
+if [[ "$WITH_LOGIN" == "1" && ! -t 0 && -r /dev/tty ]]; then
   "$AWS_BIN" "${SETUP_ARGS[@]}" < /dev/tty
 else
   "$AWS_BIN" "${SETUP_ARGS[@]}"

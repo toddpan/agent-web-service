@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.4 — 2026-12-22
+
+- 明确两层能力定位（不绑定 oneNat 开箱即用）：
+  - `setup` 与 `scripts/install.sh` 默认直接安装并启动本地 Web Service API，输出各引擎的 `http://127.0.0.1:<port>/api/v1` 地址、`/docs` 接口文档与快速 `curl` 示例，不再在安装时强制拦截询问 oneNat 绑定；需要一步绑定公网可显式传 `--login`。
+  - 本地控制台（`http://127.0.0.1:3079`）与 `agent-web-service status` 将「本地 Web Service API 应用列表（含文档与密钥入口）」置顶，oneNat 公网映射作为可选卡片/区块展示。
+  - 中英文 `README.md` / `README.en.md` 按「功能一：本地 Web Service API（无需 oneNat）」与「功能二（可选）：绑定 oneNat 映射到外网」重排。
+
 ## 0.4.2 — 2026-12-22
 
 - 升级一键在线安装脚本 `scripts/install.sh`（参考 OpenClaw 体验）：支持无 Node.js 环境自动安装用户级 Node.js LTS（免 `sudo`）、自动回落 `~/.local` 前缀与干净缓存避免权限报错、`curl ... | bash` 管道下自动接管 `/dev/tty` 引导交互式 1 次绑定 oneNat。

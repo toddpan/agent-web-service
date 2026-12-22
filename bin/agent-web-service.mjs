@@ -35,29 +35,28 @@ import {
   cmdToggleEngine,
 } from '../lib/hub-cli.mjs'
 
-const HELP = `agent-web-service <command> — CLI Agent 统一节点服务（1 次绑定 = 1 条 oneNat 隧道 = 多应用端口映射）
+const HELP = `agent-web-service <command> — 把 PI / Claude Code / Codex / OpenCode / ZCode 暴露为统一 Web Service API
 
-常用命令（推荐）：
-  setup [--engine auto|all|…] [--skip-login] [--uninstall]
+核心功能（无需 oneNat，装完即用）：
+  setup [--engine auto|all|…] [--login] [--uninstall]
                                           一键安装并启动唯一后台服务（launchd / systemd），
-                                          自动探测本机 CLI 应用并引导绑定 oneNat
-  login  [--server URL] [--name 节点名]   节点级一键绑定 oneNat（仅需登录 1 次，托管全部启用应用）
-  logout                                  解绑本机 oneNat 隧道并吊销托管密钥
-  status [--json]                         查看本机隧道状态、各应用端口与公网 API 入口
-  scan                                    扫描新安装的 agent CLI 并自动热同步到 oneNat（无需重登）
-  enable <engine> / disable <engine>      启停某个 CLI 应用并热同步到 oneNat
+                                          自动探测本机 CLI 并开启本地 HTTP + SSE API 服务
+  status [--json]                         查看各应用的本地 API 地址、运行状态（及可选公网地址）
+  scan                                    扫描本机新安装的 agent CLI 并自动启动（已绑 oneNat 时自动热同步）
+  enable <engine> / disable <engine>      启停某个 CLI 应用的 Web Service
   hub [--port 3079]                       前台运行统一 Hub 守护进程（本地控制台 http://127.0.0.1:3079）
+
+公网映射（可选 · oneNat）：
+  login  [--server URL] [--name 节点名]   绑定 oneNat，用 1 条隧道把全部启用应用映射到外网
+  logout                                  解绑 oneNat 公网隧道并吊销托管密钥
 
 其他与兼容命令：
   engines                                 列出家族引擎（CLI 探测、默认端口、数据目录）
   start [--engine <id>] [service 参数…]    单独前台启动某个引擎的 Web 服务
   onenat <login|status|logout>            等价于节点级 login/status/logout（传 <engine> 则兼容旧单引擎 CLI）
   contract [--target <dir>]               跑契约一致性套件
-  check                                   共享模块漂移 + 契约快照漂移校验
-  sync                                    重新分发共享模块与契约快照到各包
+  check / sync                            共享模块与契约快照校验 / 分发
   version | help
-
-说明：DSH 插件继续在 DSH 宿主内使用独立 oneNat 隧道，不由本 Hub 托管。
 `
 
 function fail(msg, code) {

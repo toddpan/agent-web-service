@@ -7,12 +7,16 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="License: MIT"></a>
 </p>
 
-把你本机或服务器上的所有 CLI AI Agent（**PI / Claude Code / Codex / OpenCode / ZCode**）开放为**同一套标准 HTTP + SSE REST API**，并通过 **1 个后台服务 + 1 次 `oneNat` 绑定 + 1 条公网隧道** 全部接入 [WorkBuddy / CrewMate](https://crewmate.yikaihui.com)。
+把你本机或服务器上的 CLI AI Agent（**PI / Claude Code / Codex / OpenCode / ZCode**）变成**同一套标准 HTTP + SSE Web Service API**。
 
-- **安装极简**：1 条命令自动补齐 Node.js、安装伞包与插件、探测本机已装 CLI 并注册**唯一**后台服务（macOS `launchd` / Linux `systemd --user`）；
-- **绑定极简**：全机只执行 **1 次** `agent-web-service login`，在 `oneNat` 仅占 **1 条隧道**，每个应用自动占 1 个 HTTPS 端口映射并关联公共应用模板（独立密钥，零重复建应用）；
-- **扩展极简**：之后本机新装了 `codex` / `opencode` / `pi` 等任意 CLI，运行 `agent-web-service scan` 自动热同步上线，**永远不用重新登录**；
-- **接口一致且可验证**：所有引擎共用 101 条基准路由，经 **14 suite / 113 项**契约测试逐项验收。
+它提供两层独立能力：
+
+1. **本地 / 内网 Web Service API（核心功能，不绑定 oneNat 也能直接用）**：
+   - 安装后自动探测本机已装的 CLI，并在统一后台服务下为每个引擎启动标准 REST + SSE API（101 条基准路由、OpenAI 兼容 `/api/v1/chat/completions`、自带 `/api/v1/docs` 接口文档与 API Key 管理）；
+   - **零账号、零外部依赖，装完即可直接调用本地 API**。
+2. **外网映射（可选功能 · `oneNat`）**：
+   - 如果需要从外网访问这些 API（或接入 [CrewMate / WorkBuddy](https://crewmate.yikaihui.com) 等远程工作台），按需运行 **1 次** `agent-web-service login`；
+   - 全机仅占 **1 条 oneNat 隧道**，每个启用应用自动分配 1 个独立 HTTPS 端口映射与独立密钥；以后本机新装了其他 CLI，运行 `agent-web-service scan` 即可热同步到同一条隧道，**不用重新登录**。
 
 > [English](README.en.md) · [接口契约](docs/INTERFACE-CONTRACT.md) · [架构设计](docs/ARCHITECTURE.md) · [更新日志](CHANGELOG.md)
 
@@ -20,35 +24,35 @@
 
 ## 一键安装
 
-支持 **macOS / Linux / WSL2**，缺少 Node.js >= 18 时自动安装（免 `sudo`），装完自动探测本机 CLI 应用并引导绑定 oneNat：
+支持 **macOS / Linux / WSL2**。缺少 Node.js >= 18 时自动安装用户级运行时（免 `sudo`），装完自动探测本机 CLI 并启动本地 Web Service API：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash
 ```
 
-国内网络或备用镜像（jsDelivr CDN），或直接通过 npm 安装：
+国内/备用加速链接（jsDelivr CDN）或已有 Node.js >= 18 直接用 npm 安装：
 
 ```bash
-# 备用一键链接（jsDelivr CDN，国内外直连稳定）
+# 备用一键链接（jsDelivr CDN）
 curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash
 
-# 已有 Node.js >= 18（直接装 npm 包 + 一键初始化）
+# 已有 Node.js >= 18
 npm install -g agent-web-service@latest
 agent-web-service setup
 ```
 
 <details>
-<summary>常用安装参数（指定引擎 / 跳过绑定 / 国内 npm 镜像 / 卸载）</summary>
+<summary>常用安装参数（指定引擎 / 顺便绑定 oneNat / 国内 npm 镜像 / 卸载）</summary>
 
 ```bash
 # 只启用指定引擎（逗号分隔）
 curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --engine claude-code,codex,pi
 
-# 指定 oneNat 地址与节点名称
-curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --server https://natpass.yikaihui.com --name MyMac
+# 安装同时顺便绑定 oneNat（把本地 API 映射到外网）
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --login
 
-# 使用国内 npm 镜像并跳过交互式绑定（适合脚本自动化）
-curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --registry https://registry.npmmirror.com --skip-login
+# 指定国内 npm 镜像
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --registry https://registry.npmmirror.com
 
 # 仅预览计划，不做修改
 curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --dry-run
@@ -61,80 +65,79 @@ curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scri
 
 ---
 
-## 快速上手
+## 功能一：直接作为本地 Web Service API 使用（无需 oneNat）
 
-安装脚本结束后会直接提示是否绑定 oneNat；如果你跳过了引导，随时可以运行：
+安装完成后，每个已检测到的 CLI 应用都已监听在各自本地端口，立刻就能调用：
 
 ```bash
-# 1. 绑定 oneNat（全机仅需 1 次，浏览器点一下「确认绑定」即可）
-agent-web-service login
-
-# 2. 查看本机隧道状态 + 所有应用的本地端口与公网入口
+# 1. 查看所有已启动应用的本地 API 地址与端口
 agent-web-service status
 
-# 3. 以后新装了其他 CLI（如 codex / opencode / pi）？一键扫描并热同步到同一条隧道，无需重登
-agent-web-service scan
+# 2. 健康检查（以 Claude Code 默认端口 3082 为例）
+curl http://127.0.0.1:3082/api/v1/healthz
+
+# 3. 直接用 OpenAI 兼容接口发起一次对话（流式 SSE 或非流式均可）
+curl -X POST http://127.0.0.1:3082/api/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"你好，简要介绍一下当前目录"}]}'
 ```
 
-其他常用命令：
+- **在线接口文档**：`http://127.0.0.1:<端口>/api/v1/docs`（完整 101 条路由与 OpenAPI Spec `/api/v1/openapi.json`）
+- **API Key 管理页**：`http://127.0.0.1:<端口>/api/v1/settings/api-keys`（按需开启鉴权、创建/轮换 Key）
+- **本地统一控制台**：[`http://127.0.0.1:3079`](http://127.0.0.1:3079)（一屏管理全部应用的启停、文档入口与扫描新 CLI）
+
+常用本地管理命令：
 
 ```bash
-agent-web-service enable codex      # 启用某个应用并热同步到 oneNat
-agent-web-service disable zcode     # 停用某个应用并移除其端口映射
-agent-web-service logout            # 解绑本机 oneNat 隧道并吊销托管密钥
-agent-web-service engines           # 列出所有家族引擎及 CLI 探测详情
+agent-web-service status            # 查看各应用本地 API 地址与运行状态
+agent-web-service scan              # 本机新装了 codex / opencode / pi 后一键发现并启动
+agent-web-service enable codex      # 启用某个应用的 Web Service
+agent-web-service disable zcode     # 停用某个应用的 Web Service
+agent-web-service start --engine pi # 临时在前台单独运行某一个引擎
 ```
-
-Hub 运行后还会提供一个**本机管理台**（仅限本机访问）：[`http://127.0.0.1:3079`](http://127.0.0.1:3079)，可在网页里一键绑定 oneNat、启停应用、扫描新 CLI 并复制各应用的公网 API 地址。
 
 ---
 
-## 整体架构：单隧道多应用
+## 功能二（可选）：绑定 oneNat，把本地 API 映射到外网
+
+如果你需要从其他设备/外网访问这些 API，或把本机应用接入 WorkBuddy / CrewMate，只需额外执行 **1 条命令**：
+
+```bash
+# 全机仅需登录 1 次（浏览器确认后，本机所有启用应用全部映射到同一条隧道）
+agent-web-service login
+```
+
+绑定后：
 
 ```text
-一台机器（1 次 agent-web-service setup + 1 次 agent-web-service login）
- └── agent-web-service Hub（1 个后台服务，1 条 oneNat 隧道）
-      ├── :3082  Claude Code  ──▶ https://cc-xxxx.natpass.yikaihui.com/api/v1   ──▶ 公共模板 Claude Code
-      ├── :3083  Codex        ──▶ https://cdx-xxxx.natpass.yikaihui.com/api/v1  ──▶ 公共模板 Codex
-      ├── :3091  PI           ──▶ https://pi-xxxx.natpass.yikaihui.com/api/v1   ──▶ 公共模板 PI
-      ├── :3084  OpenCode     ──▶ https://oc-xxxx.natpass.yikaihui.com/api/v1   ──▶ 公共模板 OpenCode
-      └── :3081  ZCode        ──▶ https://zc-xxxx.natpass.yikaihui.com/api/v1   ──▶ 公共模板 ZCode
-                                                                                    │
-                                                                                    ▼
-                                                    CrewMate / WorkBuddy 按「节点 → 应用」直接识别并创建任务
-
-（DSH 插件保持在 DSH 宿主内使用独立 oneNat 隧道，并复用同一个公共 DSH 模板）
+一台机器（1 个后台服务 + 1 条 oneNat 隧道）
+ ├── :3082  Claude Code  ──▶ https://cc-xxxx.natpass.yikaihui.com/api/v1   ──▶ 公共模板 Claude Code
+ ├── :3083  Codex        ──▶ https://cdx-xxxx.natpass.yikaihui.com/api/v1  ──▶ 公共模板 Codex
+ ├── :3091  PI           ──▶ https://pi-xxxx.natpass.yikaihui.com/api/v1   ──▶ 公共模板 PI
+ ├── :3084  OpenCode     ──▶ https://oc-xxxx.natpass.yikaihui.com/api/v1   ──▶ 公共模板 OpenCode
+ └── :3081  ZCode        ──▶ https://zc-xxxx.natpass.yikaihui.com/api/v1   ──▶ 公共模板 ZCode
 ```
 
-- **单点状态目录**：`~/.agent-web-service/`（保存唯一的 `config.json`、`relay-seal.key`、`onenat/relay.json` 与 `onenat-client` 二进制）。
-- **凭证隔离**：每个运行中的 CLI 引擎拥有各自独立的托管 API Key，加密存在 oneNat 的映射级凭证（`Mapping.Auth`）中；`oneNat` 侧的公共应用模板由管理员统一维护，跨机器与跨用户复用，不会每注册一次多出一个垃圾应用。
+- **1 条隧道多端口映射**：不会每加一个应用就多登一次或多占一条隧道；
+- **独立密钥与公共模板**：每个应用自动托管独立 API Key 并加密保存在各自映射的 `Mapping.Auth` 中；oneNat 侧复用管理员维护的公共应用模板，零重复建应用；
+- **热同步免重登**：之后通过 `agent-web-service scan` / `enable` / `disable` 增减应用，自动热推送更新外网映射；
+- **随时解绑**：运行 `agent-web-service logout` 即可关闭公网映射并吊销托管密钥（不影响本地 API 继续使用）。
+- *(DSH 插件保持在 DSH 宿主内使用独立 oneNat 隧道，同样复用公共 DSH 模板。)*
 
 ---
 
-## 支持的应用与包一览
+## 支持的应用与默认端口
 
-| 引擎 ID | 应用 | 默认端口 | 本地数据目录 | npm 包（版本） | 说明 |
+| 引擎 ID | 应用 | 本地默认 API 地址 | 数据目录 | npm 包（版本） | 说明 |
 | --- | --- | --- | --- | --- | --- |
-| `claude-code` | **Claude Code** | `3082` | `~/.claude/claude-code-web-service` | `claude-code-web-service` (`0.3.0`) | 封装 `claude` CLI；支持会话真重命名、全局默认模型、真实美元成本统计 |
-| `codex` | **Codex** | `3083` | `~/.codex/codex-web-service` | `codex-web-service` (`0.1.0`) | 封装 OpenAI `codex app-server` CLI |
-| `pi` | **PI** | `3091` | `~/.pi/pi-web-service` | `pi-web-service` (`0.4.0`) | 封装 `pi --mode rpc`；原生支持会话级 `systemPrompt` |
-| `opencode` | **OpenCode** | `3084` | `~/.opencode/opencode-web-service` | `opencode-cli-web-service` (`0.1.0`) | 封装 `opencode serve`（HTTP + SSE）；原生支持压缩、计划模式与中断 |
-| `zcode` | **ZCode** | `3081` | `~/.zcode/zcode-web-service` | `zcode-web-service` (`0.4.0`) | 封装 ZCode CLI / macOS App；原生支持 goal / plan / compact |
-| `dsh` | **DSH** | 宿主管理 | DSH 宿主管理 | `dsh-web-service` (`0.10.4`) | **契约基准插件**（BSD-3-Clause），装入 DSH 宿主运行并使用独立隧道（见 `packages/dsh-web-service/INSTALL.md`） |
+| `claude-code` | **Claude Code** | `http://127.0.0.1:3082/api/v1` | `~/.claude/claude-code-web-service` | `claude-code-web-service` (`0.3.0`) | 封装 `claude` CLI；支持会话真重命名、默认模型与 USD 成本统计 |
+| `codex` | **Codex** | `http://127.0.0.1:3083/api/v1` | `~/.codex/codex-web-service` | `codex-web-service` (`0.1.0`) | 封装 OpenAI `codex app-server` CLI |
+| `pi` | **PI** | `http://127.0.0.1:3091/api/v1` | `~/.pi/pi-web-service` | `pi-web-service` (`0.4.0`) | 封装 `pi --mode rpc`；原生支持会话级 `systemPrompt` |
+| `opencode` | **OpenCode** | `http://127.0.0.1:3084/api/v1` | `~/.opencode/opencode-web-service` | `opencode-cli-web-service` (`0.1.0`) | 封装 `opencode serve`（HTTP + SSE）；原生支持压缩、计划模式与中断 |
+| `zcode` | **ZCode** | `http://127.0.0.1:3081/api/v1` | `~/.zcode/zcode-web-service` | `zcode-web-service` (`0.4.0`) | 封装 ZCode CLI / macOS App；原生支持 goal / plan / compact |
+| `dsh` | **DSH** | DSH 宿主管理（默认 `3080`） | DSH 宿主管理 | `dsh-web-service` (`0.10.4`) | **契约基准插件**（BSD-3-Clause），装入 DSH 宿主运行（见 `packages/dsh-web-service/INSTALL.md`） |
 
-内部共享包（不单独发布）：`packages/web-service-shared`、`packages/onenat-relay`、`packages/web-service-contract`（14 suite / 113 项契约检查）。
-
----
-
-## 进阶用法与单引擎模式
-
-如果只需要临时在前台调试某一个引擎，或单独运行契约测试：
-
-```bash
-agent-web-service start --engine claude-code --port 3082   # 单引擎前台启动
-agent-web-service hub --port 3079                          # 前台启动统一 Hub
-agent-web-service contract                                 # 对所有 CLI 插件跑 113 项契约测试
-```
+所有 CLI 引擎通过 **14 suite / 113 项**契约一致性测试（`packages/web-service-contract`）保证接口一致。
 
 ---
 
@@ -142,18 +145,16 @@ agent-web-service contract                                 # 对所有 CLI 插�
 
 ```text
 agent-web-service/
-├── bin/agent-web-service.mjs      # 统一 CLI 入口（setup / login / status / scan / enable / disable / hub）
+├── bin/agent-web-service.mjs      # 统一 CLI（setup / status / scan / enable / disable / login / logout / hub / start）
 ├── lib/
 │   ├── engines.mjs                # 数据驱动引擎表（CLI 探测、端口、appKey、数据目录）
-│   ├── hub.mjs                    # 统一 Hub 守护进程 + 本地 Web 控制台 (127.0.0.1:3079)
-│   ├── hub-relay.mjs              # 节点级单隧道多映射 oneNat 中继
-│   ├── hub-cli.mjs                # setup / login / logout / status / scan 命令实现
-│   └── onenat-tunnel.mjs          # 随包分发的受管 onenat-client 进程管理器
+│   ├── hub.mjs                    # 统一 Hub 守护进程 + 本地控制台 (127.0.0.1:3079)
+│   ├── hub-relay.mjs              # 可选：节点级单隧道多映射 oneNat 中继
+│   ├── hub-cli.mjs                # setup / status / scan / login / logout 命令实现
+│   └── onenat-tunnel.mjs          # 可选：受管 onenat-client 进程管理器
 ├── scripts/
-│   ├── install.sh                 # 一键在线安装脚本（自动补齐 Node + 单服务注册 + 引导绑定）
-│   ├── sync-shared.mjs            # 共享模块字节相同分发到各 CLI 插件
-│   ├── sync-contract.mjs          # 契约快照分发
-│   ├── check-sync.mjs             # 漂移校验（npm run check）
+│   ├── install.sh                 # 一键在线安装脚本（自动补齐 Node + 单后台服务）
+│   ├── sync-shared.mjs / sync-contract.mjs / check-sync.mjs
 │   └── test-all.mjs / contract-all.mjs
 ├── packages/                      # 6 个引擎插件 + 共享模块 + 契约套件
 ├── test/                          # 伞包与 Hub 单元测试
@@ -168,7 +169,7 @@ npm run sync           # 重新分发共享模块与契约快照
 npm run check          # 共享模块 + 契约快照零漂移校验
 ```
 
-新增引擎插件的完整步骤见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，发版流程见 [docs/RELEASING.md](docs/RELEASING.md)。
+新增引擎插件见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，发版流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
 ## License
 
