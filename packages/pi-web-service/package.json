@@ -1,6 +1,6 @@
 {
   "name": "pi-web-service",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "把 PI（pi --mode rpc）封装成 HTTP + SSE 常驻服务的插件，接口形状对齐 dsh/zcode-web-service（契约套件保证）",
   "type": "module",
   "engines": {
@@ -32,6 +32,8 @@
     "server/",
     "scripts/",
     "launchd/",
+    "skills/",
+    "vendor/",
     "CHANGELOG.md",
     "README.md",
     "LICENSE"
