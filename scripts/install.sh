@@ -2,13 +2,13 @@
 # agent-web-service 一键安装脚本（参考 OpenClaw 风格：自动补齐 Node.js → 全局安装 → 单 Hub 后台服务 → 引导 1 次绑定 oneNat）
 #
 # 一键安装（macOS / Linux / WSL2）：
-#   curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash
 #
 # 带参数示例：
-#   curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash -s -- --skip-login
-#   curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash -s -- --engine claude-code,codex,pi
-#   curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash -s -- --server https://natpass.yikaihui.com --name MyMac
-#   curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash -s -- --uninstall
+#   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --skip-login
+#   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --engine claude-code,codex,pi
+#   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --server https://natpass.yikaihui.com --name MyMac
+#   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --uninstall
 #
 # 常用选项：
 #   --engine auto|all|zcode[,claude-code][,codex][,pi][,opencode]   指定启用引擎（默认 auto 自动探测）

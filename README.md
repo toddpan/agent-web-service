@@ -23,14 +23,14 @@
 支持 **macOS / Linux / WSL2**，缺少 Node.js >= 18 时自动安装（免 `sudo`），装完自动探测本机 CLI 应用并引导绑定 oneNat：
 
 ```bash
-curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash
 ```
 
-如 jsDelivr 缓存延迟，也可改用 `unpkg` 或直接通过 npm 安装：
+国内网络或备用镜像（jsDelivr CDN），或直接通过 npm 安装：
 
 ```bash
-# 备用一键链接（unpkg）
-curl -fsSL https://unpkg.com/agent-web-service@latest/scripts/install.sh | bash
+# 备用一键链接（jsDelivr CDN，国内外直连稳定）
+curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash
 
 # 已有 Node.js >= 18（直接装 npm 包 + 一键初始化）
 npm install -g agent-web-service@latest
@@ -42,19 +42,19 @@ agent-web-service setup
 
 ```bash
 # 只启用指定引擎（逗号分隔）
-curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash -s -- --engine claude-code,codex,pi
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --engine claude-code,codex,pi
 
 # 指定 oneNat 地址与节点名称
-curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash -s -- --server https://natpass.yikaihui.com --name MyMac
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --server https://natpass.yikaihui.com --name MyMac
 
 # 使用国内 npm 镜像并跳过交互式绑定（适合脚本自动化）
-curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash -s -- --registry https://registry.npmmirror.com --skip-login
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --registry https://registry.npmmirror.com --skip-login
 
 # 仅预览计划，不做修改
-curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash -s -- --dry-run
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --dry-run
 
 # 停止并移除后台服务（配置与数据保留在 ~/.agent-web-service）
-curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --uninstall
 ```
 
 </details>

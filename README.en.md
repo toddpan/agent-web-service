@@ -23,12 +23,16 @@ Expose every CLI AI agent on your machine (**PI / Claude Code / Codex / OpenCode
 Supports **macOS, Linux, and WSL2**. Provisions Node.js >= 18 when needed, installs `agent-web-service`, starts the unified Hub service, and guides you through one-click `oneNat` binding:
 
 ```bash
-curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash
 ```
 
-Already have Node.js >= 18? Install via npm directly:
+Mirror CDN or already have Node.js >= 18:
 
 ```bash
+# jsDelivr CDN mirror
+curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash
+
+# Direct npm install
 npm install -g agent-web-service@latest
 agent-web-service setup
 ```
@@ -38,19 +42,19 @@ agent-web-service setup
 
 ```bash
 # Enable specific engines (comma-separated)
-curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash -s -- --engine claude-code,codex,pi
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --engine claude-code,codex,pi
 
 # Custom oneNat server & node name
-curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash -s -- --server https://natpass.yikaihui.com --name MyMac
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --server https://natpass.yikaihui.com --name MyMac
 
 # Non-interactive install (skip oneNat login prompt)
-curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash -s -- --skip-login
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --skip-login
 
 # Preview plan without making changes
-curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash -s -- --dry-run
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --dry-run
 
 # Stop & remove background services (keeps ~/.agent-web-service data)
-curl -fsSL https://cdn.jsdelivr.net/npm/agent-web-service@latest/scripts/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --uninstall
 ```
 
 </details>
