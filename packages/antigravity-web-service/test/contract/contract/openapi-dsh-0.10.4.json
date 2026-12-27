@@ -1,0 +1,2791 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "DeepSeek Harness (DSH) Web Service API",
+    "version": "0.10.4",
+    "description": "提供给第三方系统调用的 DSH 全功能 Web Service API，支持工作区、会话生命周期、模型配置管理、SSE流式响应及OpenAI协议兼容。"
+  },
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "DSH Web Service Endpoint"
+    }
+  ],
+  "security": [
+    {
+      "BearerAuth": []
+    },
+    {
+      "ApiKeyAuth": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT / API-Key"
+      },
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      },
+      "AdminTokenAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Admin-Token",
+        "description": "管理面令牌（也接受 Authorization: Bearer <admin-token>），适用于 API Key 管理和 model-config；与数据面 API Key 是两套凭证。"
+      }
+    }
+  },
+  "paths": {
+    "/workspaces": {
+      "get": {
+        "summary": "查询工作区列表",
+        "tags": [
+          "Workspaces"
+        ],
+        "responses": {
+          "200": {
+            "description": "工作区列表"
+          }
+        }
+      },
+      "post": {
+        "summary": "添加工作区",
+        "tags": [
+          "Workspaces"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "本地目录路径"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "工作区自定义标题"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "工作区创建成功"
+          }
+        }
+      }
+    },
+    "/workspaces/{id}": {
+      "get": {
+        "summary": "查询指定工作区详情",
+        "tags": [
+          "Workspaces"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "工作区详情"
+          },
+          "404": {
+            "description": "工作区不存在"
+          }
+        }
+      },
+      "put": {
+        "summary": "修改工作区",
+        "tags": [
+          "Workspaces"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "title"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "新工作区标题"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新成功"
+          }
+        }
+      },
+      "delete": {
+        "summary": "删除工作区",
+        "tags": [
+          "Workspaces"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除成功"
+          }
+        }
+      }
+    },
+    "/sessions": {
+      "get": {
+        "summary": "查询会话列表",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "关键词搜索"
+          },
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "按工作区过滤"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "会话列表"
+          }
+        }
+      },
+      "post": {
+        "summary": "添加会话",
+        "tags": [
+          "Sessions"
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "description": "关联的工作区ID"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "会话标题"
+                  },
+                  "provider": {
+                    "type": "string",
+                    "description": "指定模型提供方"
+                  },
+                  "model": {
+                    "type": "string",
+                    "description": "指定模型ID"
+                  },
+                  "reasoningEffort": {
+                    "type": "string",
+                    "description": "推理强度（模型目录 reasoning.efforts 中的 id）"
+                  },
+                  "agentPreset": {
+                    "type": "string",
+                    "description": "模式预设（GET /presets 中的 id，默认 cordis）"
+                  },
+                  "teamMode": {
+                    "type": "boolean",
+                    "description": "智能体团队协作（DSH ≥0.2.2-rc.2）：建会话后对根会话追加 team/mode 事件；旧引擎返回 data.teamMode.supported=false 并忽略"
+                  },
+                  "systemPrompt": {
+                    "type": "string",
+                    "description": "会话级追加系统提示词（appendSystemPrompt 语义）：原生注入 LLM system prompt（追加在预设系统提示词之后），不进入 user 消息历史；空串视为不设置；appendSystemPrompt 为等价别名，两者同时提供且值不同返回 400"
+                  },
+                  "appendSystemPrompt": {
+                    "type": "string",
+                    "description": "systemPrompt 的等价别名"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "会话创建成功；data.systemPrompt = { supported, applied, hasSystemPrompt, systemPromptLength, reason? }，data.systemPromptApplied = 本次请求的提示词是否原生生效（旧版节点 supported=false 供调用方降级）"
+          },
+          "400": {
+            "description": "systemPrompt 非法（非字符串 / 超长 / 两字段冲突）"
+          }
+        }
+      }
+    },
+    "/sessions/{id}": {
+      "get": {
+        "summary": "查询单个会话",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "会话详情；data.systemPrompt = { supported, hasSystemPrompt, systemPromptLength, updatedAt? }（只回元数据不回全文）"
+          }
+        }
+      },
+      "put": {
+        "summary": "修改会话 (标题/模型)",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "新标题"
+                  },
+                  "provider": {
+                    "type": "string",
+                    "description": "模型提供方（与 model 成对；单独调推理强度时可省略）"
+                  },
+                  "model": {
+                    "type": "string",
+                    "description": "模型名称（与 provider 成对）"
+                  },
+                  "reasoningEffort": {
+                    "type": "string",
+                    "description": "推理强度：可与 provider/model 同传，也可单独传（与会话当前模型合并）"
+                  },
+                  "agentPreset": {
+                    "type": "string",
+                    "description": "模式预设：宿主支持运行时应用则立即生效，否则仅记录并返回 data.preset.applied=false（上层持久化兜底）"
+                  },
+                  "teamMode": {
+                    "type": "boolean",
+                    "description": "智能体团队协作：运行时切换根会话 team/mode（DSH ≥0.2.2-rc.2）；旧引擎返回 data.teamMode.supported=false"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新成功"
+          }
+        }
+      },
+      "delete": {
+        "summary": "删除/归档会话",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除/归档成功"
+          }
+        }
+      }
+    },
+    "/sessions/{id}/permission": {
+      "get": {
+        "summary": "查询会话运行权限 (sandbox + approval preset)",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ preset, sandbox, approval, available[] }"
+          },
+          "501": {
+            "description": "节点未装载 permissionPresets"
+          }
+        }
+      },
+      "put": {
+        "summary": "切换会话运行权限（等价 /permission 命令，原生生效）",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "preset"
+                ],
+                "properties": {
+                  "preset": {
+                    "type": "string",
+                    "description": "danger-full-access / workspace-write（ask 为 workspace-write 别名）"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "切换后的权限视图"
+          },
+          "400": {
+            "description": "未知 preset"
+          }
+        }
+      }
+    },
+    "/sessions/{id}/system-prompt": {
+      "get": {
+        "summary": "读回会话级追加系统提示词（含全文）",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ supported, hasSystemPrompt, systemPromptLength, updatedAt?, systemPrompt }（systemPrompt 为全文，未设置为 null）"
+          },
+          "501": {
+            "description": "节点未启用会话级 systemPrompt"
+          }
+        }
+      },
+      "put": {
+        "summary": "更新/清空会话级追加系统提示词（下一次模型步生效，无需重建会话）",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "systemPrompt"
+                ],
+                "properties": {
+                  "systemPrompt": {
+                    "type": "string",
+                    "description": "新的追加段全文；空串表示清空；接受 appendSystemPrompt 等价别名"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ supported, applied, cleared, hasSystemPrompt, systemPromptLength, updatedAt? }"
+          },
+          "400": {
+            "description": "systemPrompt 缺失 / 非字符串 / 超长 / 两字段冲突"
+          },
+          "501": {
+            "description": "节点未启用会话级 systemPrompt"
+          }
+        }
+      }
+    },
+    "/sessions/{id}/goal": {
+      "get": {
+        "summary": "读取会话当前长期目标 (等价 /goal 查看)",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ goal: GoalView | null }；含 id/revision/objective/phase/maxGoalRounds/roundsStarted"
+          },
+          "409": {
+            "description": "SESSION_NOT_LIVE：会话未在本进程加载"
+          }
+        }
+      },
+      "post": {
+        "summary": "创建并武装长期目标 (等价 /goal 设置)",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "objective"
+                ],
+                "properties": {
+                  "objective": {
+                    "type": "string",
+                    "description": "完成目标描述"
+                  },
+                  "maxGoalRounds": {
+                    "type": "integer",
+                    "description": "自动续跑轮数上限（正整数，缺省用宿主默认）"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "{ goal: GoalView }"
+          },
+          "400": {
+            "description": "参数缺失"
+          },
+          "409": {
+            "description": "已有未完成目标或状态冲突"
+          }
+        }
+      },
+      "put": {
+        "summary": "目标生命周期操作",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": "edit | pause | resume | complete | blocked | clear | disarm"
+                  },
+                  "objective": {
+                    "type": "string"
+                  },
+                  "maxGoalRounds": {
+                    "type": "integer"
+                  },
+                  "blockedReason": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "ref": {
+                    "type": "object",
+                    "description": "缺省取当前目标；显式传 { id, revision } 做 CAS",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "revision": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ goal } 或 clear 后 { goal: null, cleared }"
+          },
+          "404": {
+            "description": "GOAL_NOT_FOUND"
+          },
+          "409": {
+            "description": "状态冲突 / SESSION_NOT_LIVE"
+          }
+        }
+      }
+    },
+    "/sessions/{id}/plan": {
+      "get": {
+        "summary": "查询计划模式状态",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ active, pending }"
+          },
+          "409": {
+            "description": "SESSION_NOT_LIVE"
+          }
+        }
+      },
+      "put": {
+        "summary": "进入/退出计划模式 (等价 /plan 命令)",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "active"
+                ],
+                "properties": {
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ active, pending, transition: committed|queued|cancelled|noop }；queued 表示在下个步边界生效"
+          },
+          "409": {
+            "description": "SESSION_NOT_LIVE"
+          }
+        }
+      }
+    },
+    "/sessions/{id}/compact": {
+      "post": {
+        "summary": "手动压缩会话历史 (等价 /compact 命令)",
+        "description": "要求会话空闲（无进行中的回合）。成功后历史被替换为摘要节点，上下文占用显著下降。",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ compacted: true, result } 或 { compacted: false }（无可压缩历史）"
+          },
+          "409": {
+            "description": "COMPACTION_BUSY（压缩中或回合未结束）/ COMPACTION_CHANGED / COMPACTION_SUMMARY / COMPACTION_COMMIT / COMPACTION_PERSISTENCE / SESSION_NOT_LIVE"
+          },
+          "501": {
+            "description": "节点未装载 compaction 服务"
+          }
+        }
+      }
+    },
+    "/sessions/{id}/history": {
+      "get": {
+        "summary": "查询会话历史消息 (分页)",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "maxMessages",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 50
+            }
+          },
+          {
+            "name": "beforeSeq",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "历史消息分页列表"
+          }
+        }
+      }
+    },
+    "/sessions/{id}/prompt-stream": {
+      "post": {
+        "summary": "会话流式对话 (SSE)",
+        "description": "发送提示词并通过 Server-Sent Events (SSE) 接收实时的思考链、文本增量和工具调用。",
+        "tags": [
+          "Streaming"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "prompt"
+                ],
+                "properties": {
+                  "prompt": {
+                    "type": "string",
+                    "description": "发送的提示词内容"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "normal",
+                      "steer"
+                    ],
+                    "default": "normal"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "SSE 事件流 (event: delta, reasoning, tool_call, done)",
+            "content": {
+              "text/event-stream": {}
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{id}/events": {
+      "get": {
+        "summary": "会话全局事件订阅 (SSE)",
+        "tags": [
+          "Streaming"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SSE 会话事件流"
+          }
+        }
+      }
+    },
+    "/sessions/{id}/files": {
+      "get": {
+        "summary": "列出会话工作区目录",
+        "description": "列出该会话 cwd（或 ?path= 指定的相对子目录）下的条目，目录在前、按名称排序；?path= 逐层浏览。",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "相对会话工作区的子目录，默认根目录"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "目录条目列表（name/type/size/mtime/path）",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "400": {
+            "description": "路径越界或指向文件"
+          },
+          "404": {
+            "description": "会话不存在或目录不存在"
+          }
+        }
+      },
+      "post": {
+        "summary": "上传文件到会话工作区",
+        "description": "支持 multipart/form-data（多文件字段）或原始字节流（文件名取 ?filename= 或 X-Filename 头）。文件写入该会话的 cwd，同名自动追加 -1/-2 后缀，永不覆盖；返回的 path 可直接告知会话 AI 用文件工具读取。",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filename",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "原始字节流上传时的文件名"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "一个或多个文件字段（字段名任意，带 filename 即保存）"
+                  }
+                }
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "description": "原始字节流，配合 ?filename= 使用"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "保存结果（含落盘绝对路径）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "sessionId": {
+                          "type": "string"
+                        },
+                        "cwd": {
+                          "type": "string"
+                        },
+                        "count": {
+                          "type": "integer"
+                        },
+                        "totalBytes": {
+                          "type": "integer"
+                        },
+                        "files": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "path": {
+                                "type": "string"
+                              },
+                              "size": {
+                                "type": "integer"
+                              },
+                              "mimeType": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求体为空或 multipart 中无文件字段"
+          },
+          "404": {
+            "description": "会话不存在或无工作目录"
+          },
+          "413": {
+            "description": "超过 maxUploadBytes 上限"
+          }
+        }
+      }
+    },
+    "/sessions/{id}/files/download": {
+      "get": {
+        "summary": "下载会话工作区文件",
+        "description": "按相对路径下载 cwd 内的文件；?inline=1 时以 Content-Disposition: inline 返回（配合正确 MIME 可浏览器内预览）。禁止越出会话工作区。",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "相对会话工作区的文件路径"
+          },
+          {
+            "name": "inline",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "1 = 内联预览（不触发下载）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "文件字节流",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "缺少 path / 路径越界 / 指向目录"
+          },
+          "404": {
+            "description": "会话或文件不存在"
+          }
+        }
+      }
+    },
+    "/model-config/inspect": {
+      "get": {
+        "summary": "管理员只读模型配置 inspect（P0）",
+        "tags": [
+          "Model Configuration (Admin)"
+        ],
+        "description": "必须显式 admin token（X-Admin-Token 或 Bearer），普通节点 API Key 不可用。默认仅回环访问，浏览器需同源；adminRemoteAccess 只放开远端地址，不放开 Origin 校验。只返回安全 allowlist，非 raw settings/schema/headers/credentials。P0 无写能力、无 revision/CAS fence，instanceId 仅当前进程/模块 incarnation，非稳定机器身份；activation=future-sessions。",
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "runtime",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "dsh"
+              ],
+              "default": "dsh"
+            },
+            "description": "其他 runtime 返回 501 NOT_SUPPORTED"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "管理员只读视图；Cache-Control: no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "data",
+                    "timestamp"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "timestamp": {
+                      "type": "number"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "version",
+                        "runtime",
+                        "instanceId",
+                        "supported",
+                        "source",
+                        "capabilities",
+                        "models",
+                        "activation"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "integer",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "runtime": {
+                          "type": "string",
+                          "enum": [
+                            "dsh"
+                          ]
+                        },
+                        "instanceId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "模块/进程运行代次；重载或重启变化"
+                        },
+                        "supported": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "node-manager"
+                          ]
+                        },
+                        "capabilities": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "inspect",
+                            "preview",
+                            "apply",
+                            "rollback",
+                            "providers",
+                            "secrets",
+                            "routing",
+                            "conditionalWrite"
+                          ],
+                          "properties": {
+                            "inspect": {
+                              "type": "boolean",
+                              "enum": [
+                                true
+                              ]
+                            },
+                            "preview": {
+                              "type": "boolean",
+                              "enum": [
+                                false
+                              ]
+                            },
+                            "apply": {
+                              "type": "boolean",
+                              "enum": [
+                                false
+                              ]
+                            },
+                            "rollback": {
+                              "type": "boolean",
+                              "enum": [
+                                false
+                              ]
+                            },
+                            "providers": {
+                              "type": "boolean",
+                              "enum": [
+                                false
+                              ]
+                            },
+                            "secrets": {
+                              "type": "boolean",
+                              "enum": [
+                                false
+                              ]
+                            },
+                            "routing": {
+                              "type": "boolean",
+                              "enum": [
+                                false
+                              ]
+                            },
+                            "conditionalWrite": {
+                              "type": "string",
+                              "enum": [
+                                "none"
+                              ]
+                            }
+                          }
+                        },
+                        "nodeDefault": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "provider",
+                            "model"
+                          ],
+                          "properties": {
+                            "provider": {
+                              "type": "string"
+                            },
+                            "model": {
+                              "type": "string"
+                            },
+                            "reasoningEffort": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "models": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "provider",
+                              "id",
+                              "name",
+                              "isDefault"
+                            ],
+                            "properties": {
+                              "provider": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "isDefault": {
+                                "type": "boolean"
+                              },
+                              "routeOnly": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ],
+                                "description": "provider 路由占位，非已验证模型 ID/Codex 路由能力"
+                              }
+                            }
+                          }
+                        },
+                        "activation": {
+                          "type": "string",
+                          "enum": [
+                            "future-sessions"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ADMIN_UNAUTHORIZED：缺失或错误管理令牌；数据面鉴权关闭也不豁免"
+          },
+          "403": {
+            "description": "FORBIDDEN_ORIGIN / FORBIDDEN_REMOTE"
+          },
+          "429": {
+            "description": "RATE_LIMITED：复用管理面失败限流"
+          },
+          "501": {
+            "description": "NOT_SUPPORTED：其他 runtime、缺失宿主方法或不兼容结构"
+          },
+          "503": {
+            "description": "MODEL_CATALOG_UNAVAILABLE：宿主目录有失败；MODEL_CONFIG_UNAVAILABLE：读取/存储异常。均为固定脱敏消息，不转发错误正文"
+          }
+        }
+      }
+    },
+    "/model-config/native/inspect": {
+      "get": {
+        "summary": "原生 settings 只读视图（observed-namespace，管理员）",
+        "tags": [
+          "Model Configuration (Admin)"
+        ],
+        "description": "必须显式 admin token。target=default | provider&provider=<id>；仅观察到的命名空间（agent-default-model / llm-pi-ai providers/<id>）。返回 expectedRevision（instanceId+namespace+revision+fingerprint）作为后续 preview/apply 的 CAS fence；conditionalWrite=observed-namespace，非持久外部写入者 CAS。",
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "runtime",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "dsh"
+              ],
+              "default": "dsh"
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "default",
+                "provider"
+              ]
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "values 仅 allowlist 字段（default: provider/model/reasoningEffort；provider: displayName/baseURL/api/timeoutMs），不含 credentials；Cache-Control: no-store"
+          },
+          "400": {
+            "description": "BAD_REQUEST"
+          },
+          "401": {
+            "description": "ADMIN_UNAUTHORIZED"
+          },
+          "409": {
+            "description": "REVISION_CONFLICT"
+          },
+          "501": {
+            "description": "NOT_SUPPORTED：宿主无 settingsController/llm seams 或非观察形状"
+          },
+          "503": {
+            "description": "NATIVE_CONFIG_UNAVAILABLE"
+          }
+        }
+      }
+    },
+    "/model-config/preview": {
+      "post": {
+        "summary": "原生 settings 变更预览（管理员）",
+        "tags": [
+          "Model Configuration (Admin)"
+        ],
+        "description": "携带 expectedRevision 做 CAS 预检；patch 仅允许该 target 的 allowlist 字段（null=unset 回退继承）。requestId 幂等重放；default 目标经宿主目录完整校验（模型/推理档位必须真实存在）。只生成 plan，不写入。",
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "previewId、expectedRevision、before/after（仅 allowlist 字段）"
+          },
+          "400": {
+            "description": "BAD_REQUEST：字段白名单/类型/目录校验失败"
+          },
+          "401": {
+            "description": "ADMIN_UNAUTHORIZED"
+          },
+          "409": {
+            "description": "REVISION_CONFLICT / IDEMPOTENCY_CONFLICT"
+          },
+          "503": {
+            "description": "MODEL_CATALOG_UNAVAILABLE / CAPACITY_EXCEEDED / NATIVE_CONFIG_UNAVAILABLE"
+          }
+        }
+      }
+    },
+    "/model-config/apply": {
+      "post": {
+        "summary": "应用已预览的原生 settings 变更（管理员）",
+        "tags": [
+          "Model Configuration (Admin)"
+        ],
+        "description": "队列化条件写：写入前以 expectedRevision 重新校验 fence，经宿主 mutate(ns, ops, revision) 条件提交，成功后读回验证（verified）才回 200。operationId 幂等重放回执；同一 previewId 只能消费一次。persisted 与 verified 分离；activation 为宿主语义（通常 future-sessions）。",
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "operationId、persisted、verified、rollbackAvailable、revision"
+          },
+          "400": {
+            "description": "BAD_REQUEST"
+          },
+          "401": {
+            "description": "ADMIN_UNAUTHORIZED"
+          },
+          "409": {
+            "description": "REVISION_CONFLICT / PREVIEW_EXPIRED / PLAN_CONSUMED / IDEMPOTENCY_CONFLICT"
+          },
+          "503": {
+            "description": "NATIVE_WRITE_UNCONFIRMED / NATIVE_READBACK_UNVERIFIED / CAPACITY_EXCEEDED"
+          }
+        }
+      }
+    },
+    "/model-config/rollback": {
+      "post": {
+        "summary": "回滚已应用的原生 settings 变更（管理员）",
+        "tags": [
+          "Model Configuration (Admin)"
+        ],
+        "description": "expectedRevision 必须是当前实际 revision（操作后可能有其他写入者）；只还原 preview 触碰过的字段，之前为继承的字段用 unset 恢复，绝不整段重写命名空间。operationId 幂等；同一操作只能回滚一次。",
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "operationId、persisted、verified、revision（回滚后的 fence）"
+          },
+          "400": {
+            "description": "BAD_REQUEST"
+          },
+          "401": {
+            "description": "ADMIN_UNAUTHORIZED"
+          },
+          "409": {
+            "description": "REVISION_CONFLICT / ROLLBACK_UNAVAILABLE / IDEMPOTENCY_CONFLICT"
+          },
+          "503": {
+            "description": "NATIVE_WRITE_UNCONFIRMED / NATIVE_READBACK_UNVERIFIED / CAPACITY_EXCEEDED"
+          }
+        }
+      }
+    },
+    "/model-node": {
+      "description": "WorkBuddy 模型节点代理桥：仅四条固定管理操作，需独立 Admin Token。凭据只读本机私有 bridge.json，请求不能携带 URL/端口/路径/方法；未安装节点代理时返回 503 MODEL_NODE_NOT_INSTALLED。写入为节点配置级（configuration-only），不声称推理已激活。"
+    },
+    "/model-config/node/inspect": {
+      "get": {
+        "summary": "查看节点代理配置（管理员）",
+        "tags": [
+          "Model Configuration (Admin)"
+        ],
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "节点状态、上游（令牌仅显示是否配置）、路由与能力；Cache-Control: no-store"
+          },
+          "401": {
+            "description": "ADMIN_UNAUTHORIZED"
+          },
+          "403": {
+            "description": "FORBIDDEN_ORIGIN / FORBIDDEN_REMOTE"
+          },
+          "502": {
+            "description": "MODEL_NODE_UNREACHABLE / MODEL_NODE_PROTOCOL_ERROR / MODEL_NODE_REDIRECT / REVISION_CONFLICT"
+          },
+          "503": {
+            "description": "MODEL_NODE_NOT_INSTALLED / MODEL_NODE_BRIDGE_UNSAFE / MODEL_NODE_UNAVAILABLE"
+          }
+        }
+      }
+    },
+    "/model-config/node/preview": {
+      "post": {
+        "summary": "预览节点配置变更（管理员）",
+        "tags": [
+          "Model Configuration (Admin)"
+        ],
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "description": "change 仅支持 provider.upsert / provider.delete / route.select / route.disable；路由仅允许原生 Responses 上游。先鉴权再读取有界请求体，解析错误不回显。",
+        "responses": {
+          "200": {
+            "description": "planId、变更类型、before/after 安全投影"
+          },
+          "400": {
+            "description": "BAD_REQUEST：字段白名单或类型不合法"
+          },
+          "401": {
+            "description": "ADMIN_UNAUTHORIZED"
+          },
+          "409": {
+            "description": "REVISION_CONFLICT / NODE_ID_MISMATCH：节点已变化或身份不符，需重新 inspect"
+          },
+          "502": {
+            "description": "节点不可达或协议错误"
+          },
+          "503": {
+            "description": "节点代理未安装或不安全"
+          }
+        }
+      }
+    },
+    "/model-config/node/apply": {
+      "post": {
+        "summary": "应用预览过的节点配置（管理员）",
+        "tags": [
+          "Model Configuration (Admin)"
+        ],
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "description": "同一 planId 与 idempotencyKey 重放返回同一回执；返回 persisted/verified 分离，activation=configuration-only，不自动重启客户端。",
+        "responses": {
+          "200": {
+            "description": "operationId、backupId、revision、effectiveScope=node-configuration"
+          },
+          "400": {
+            "description": "BAD_REQUEST"
+          },
+          "401": {
+            "description": "ADMIN_UNAUTHORIZED"
+          },
+          "409": {
+            "description": "REVISION_CONFLICT / IDEMPOTENCY_CONFLICT / PLAN_EXPIRED"
+          },
+          "502": {
+            "description": "节点不可达或协议错误"
+          },
+          "503": {
+            "description": "节点代理未安装或不安全"
+          }
+        }
+      }
+    },
+    "/model-config/node/rollback": {
+      "post": {
+        "summary": "预览回滚到指定操作前（管理员）",
+        "tags": [
+          "Model Configuration (Admin)"
+        ],
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "description": "只生成回滚预览；必须再调用 apply 才写入。节点在操作后若有后续变更，回滚预览返回 409。",
+        "responses": {
+          "200": {
+            "description": "回滚 planId 与 before/after"
+          },
+          "400": {
+            "description": "BAD_REQUEST"
+          },
+          "401": {
+            "description": "ADMIN_UNAUTHORIZED"
+          },
+          "409": {
+            "description": "REVISION_CONFLICT / BACKUP_NOT_APPLIED"
+          },
+          "502": {
+            "description": "节点不可达或协议错误"
+          },
+          "503": {
+            "description": "节点代理未安装或不安全"
+          }
+        }
+      }
+    },
+    "/models": {
+      "get": {
+        "summary": "查询可用模型列表",
+        "tags": [
+          "Models & Settings"
+        ],
+        "responses": {
+          "200": {
+            "description": "模型目录（含 teamModeSupported 能力位：宿主有 agentTeams 服务时为 true）"
+          }
+        }
+      }
+    },
+    "/models/default": {
+      "get": {
+        "summary": "获取全局默认模型配置",
+        "tags": [
+          "Models & Settings"
+        ],
+        "responses": {
+          "200": {
+            "description": "默认模型"
+          }
+        }
+      },
+      "put": {
+        "summary": "修改全局默认模型配置",
+        "tags": [
+          "Models & Settings"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "provider",
+                  "model"
+                ],
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "reasoningEffort": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "配置更新成功"
+          }
+        }
+      }
+    },
+    "/chat/completions": {
+      "post": {
+        "summary": "OpenAI 兼容对话补全接口",
+        "description": "支持任何标准 OpenAI 客户端库（支持 stream: true/false）。",
+        "tags": [
+          "OpenAI Compatibility"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "messages"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "messages": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string"
+                        },
+                        "content": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "stream": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OpenAI 格式回复"
+          }
+        }
+      }
+    },
+    "/plugins": {
+      "get": {
+        "summary": "列出本节点已装 DSH 插件",
+        "description": "数据源=profile package.json 依赖 + 兜底 node_modules 扫描；每条带 family:dsh 与 sourcePath（供控制台按家族匹配导入）。无鉴权外要求与数据面一致。",
+        "tags": [
+          "Plugins"
+        ],
+        "responses": {
+          "200": {
+            "description": "插件清单 {ok,data:{count,family,profile,plugins[]}}"
+          }
+        }
+      }
+    },
+    "/skills": {
+      "get": {
+        "summary": "查询技能列表（管理视图）",
+        "description": "列出指定技能根目录下的全部技能（含 root/path/是否可模型/用户调用）。?root=user-dsh|user-agents|custom|project|bundled&cwd=&search=",
+        "tags": [
+          "Skills"
+        ],
+        "parameters": [
+          {
+            "name": "root",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "user-dsh",
+                "user-agents",
+                "custom",
+                "project",
+                "bundled"
+              ]
+            },
+            "description": "技能根，默认 user-dsh"
+          },
+          {
+            "name": "cwd",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "root=project 时定位项目 .agents/.dsh/skills"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "按 name/description 模糊搜索"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "技能列表"
+          }
+        }
+      },
+      "post": {
+        "summary": "上传/创建技能",
+        "description": "multipart（file=技能压缩包 .zip/.tgz，字段 root、name）或 JSON（name/description/whenToUse/content）。压缩包兼容 <name>/SKILL.md 目录或单独包装目录。",
+        "tags": [
+          "Skills"
+        ],
+        "parameters": [
+          {
+            "name": "root",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "技能根，默认 user-dsh"
+          },
+          {
+            "name": "cwd",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "root": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "description"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "whenToUse": {
+                    "type": "string"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "root": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "技能落盘成功"
+          },
+          "400": {
+            "description": "参数/解压失败"
+          },
+          "413": {
+            "description": "超上传上限"
+          }
+        }
+      }
+    },
+    "/skills/{name}": {
+      "get": {
+        "summary": "查询单技能详情（含全文）",
+        "tags": [
+          "Skills"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "技能详情（content=正文，raw=全文）"
+          }
+        }
+      },
+      "put": {
+        "summary": "更新技能元数据/正文",
+        "tags": [
+          "Skills"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string"
+                  },
+                  "whenToUse": {
+                    "type": "string"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "modelInvocable": {
+                    "type": "boolean"
+                  },
+                  "userInvocable": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新成功"
+          }
+        }
+      },
+      "delete": {
+        "summary": "删除技能",
+        "tags": [
+          "Skills"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除成功"
+          }
+        }
+      }
+    },
+    "/skills/{name}/body": {
+      "get": {
+        "summary": "下载/预览 SKILL.md 全文",
+        "tags": [
+          "Skills"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "text/markdown 全文"
+          }
+        }
+      }
+    },
+    "/skills/{name}/archive": {
+      "get": {
+        "summary": "下载整个技能目录归档 (.tgz)",
+        "description": "含 SKILL.md 及 references/ 等资源，便于在不同 DSH 节点间迁移。",
+        "tags": [
+          "Skills"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "application/gzip 归档"
+          }
+        }
+      }
+    },
+    "/api-keys": {
+      "get": {
+        "summary": "列出 API Key（脱敏）",
+        "description": "管理面接口：需携带 Admin Token（Authorization: Bearer / X-Admin-Token），默认仅允许回环地址访问。响应只含前缀与掩码，绝不返回明文或哈希。",
+        "tags": [
+          "API Keys"
+        ],
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "includeRevoked",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "description": "是否包含已吊销记录，默认 true"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "脱敏 Key 列表"
+          },
+          "401": {
+            "description": "缺少或错误的管理令牌"
+          },
+          "403": {
+            "description": "跨源或非回环地址被拒绝"
+          }
+        }
+      },
+      "post": {
+        "summary": "新建 API Key",
+        "description": "返回的 plaintext 是完整密钥，**仅此一次**出现在响应中，之后不可再取回。",
+        "tags": [
+          "API Keys"
+        ],
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "名称，仅用于识别"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "description": "备注"
+                  },
+                  "expiresInDays": {
+                    "type": "number",
+                    "description": "多少天后过期；不传 = 永不过期"
+                  },
+                  "plaintext": {
+                    "type": "string",
+                    "minLength": 16,
+                    "maxLength": 256,
+                    "pattern": "^[\\x21-\\x7e]+$",
+                    "description": "自定义 Key 值（粘贴已有 Key）；不传则由服务端随机生成 256 位高熵 Key。只允许可见 ASCII、长度 16-256。自定义值只保存哈希，且不展示任何明文片段；若已有同值的**有效**记录会被拒绝（已吊销/已过期的值可重新登记）。"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "创建成功，含一次性明文 Key"
+          },
+          "400": {
+            "description": "参数非法，或该 Key 值已有一条有效记录"
+          },
+          "401": {
+            "description": "缺少或错误的管理令牌"
+          },
+          "503": {
+            "description": "存储写入失败，本次没有产生 Key"
+          }
+        }
+      }
+    },
+    "/api-keys/{id}": {
+      "patch": {
+        "summary": "修改名称 / 备注 / 过期时间",
+        "tags": [
+          "API Keys"
+        ],
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "expiresAt": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "epoch ms；传 null 清除过期时间"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "脱敏记录"
+          },
+          "404": {
+            "description": "Key 不存在，或来自插件配置不支持修改"
+          }
+        }
+      },
+      "delete": {
+        "summary": "删除记录（仅限已吊销的 Key）",
+        "description": "从存储中永久移除一条**已吊销**的 managed Key 记录（清理审计残留）；有效 Key、已过期未吊销的 Key 与插件配置遗留记录不可删除。",
+        "tags": [
+          "API Keys"
+        ],
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已删除"
+          },
+          "404": {
+            "description": "Key 不存在，或不是「已吊销」状态不可删除"
+          },
+          "503": {
+            "description": "存储写入失败，记录仍保留"
+          }
+        }
+      }
+    },
+    "/api-keys/{id}/rotate": {
+      "post": {
+        "summary": "轮换 Key（旧 Key 立即失效）",
+        "description": "旧记录标记为 revoked/rotated；新 Key 明文仅返回一次。",
+        "tags": [
+          "API Keys"
+        ],
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "新 Key（含一次性明文）"
+          },
+          "404": {
+            "description": "Key 不存在，或来自插件配置不支持轮换"
+          }
+        }
+      }
+    },
+    "/api-keys/{id}/revoke": {
+      "post": {
+        "summary": "吊销 Key（幂等，不可恢复）",
+        "tags": [
+          "API Keys"
+        ],
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已吊销"
+          },
+          "404": {
+            "description": "Key 不存在，或来自插件配置不支持吊销"
+          }
+        }
+      }
+    },
+    "/fs/list": {
+      "get": {
+        "summary": "列出远端目录（绝对路径）",
+        "description": "列出绝对路径 target 下的条目，目录在前、按名称自然排序。缺省只返回目录（含可进入的符号链接目录）；all=1（或 all=true / files=1）同时返回文件。最多返回 2000 条，超出时 truncated=true。path 缺省为当前用户主目录。",
+        "tags": [
+          "Files"
+        ],
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "要浏览的绝对路径；缺省为用户主目录"
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "1 = 同时包含文件与子目录；缺省只返回目录"
+          },
+          {
+            "name": "files",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "all 的等价旧别名，1 = 包含文件"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "目录条目列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "description": "实际浏览的绝对路径"
+                        },
+                        "home": {
+                          "type": "string",
+                          "description": "用户主目录"
+                        },
+                        "parent": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "父目录路径；浏览根目录时为 null"
+                        },
+                        "truncated": {
+                          "type": "boolean",
+                          "description": "条目数超过 maxEntries 被截断"
+                        },
+                        "maxEntries": {
+                          "type": "integer",
+                          "description": "单次返回条目上限（2000）"
+                        },
+                        "entries": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "path": {
+                                "type": "string",
+                                "description": "条目绝对路径"
+                              },
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "dir",
+                                  "file",
+                                  "link"
+                                ]
+                              },
+                              "size": {
+                                "type": "integer",
+                                "nullable": true,
+                                "description": "文件字节数；目录为 null"
+                              },
+                              "mtime": {
+                                "type": "integer",
+                                "nullable": true,
+                                "description": "修改时间（epoch 毫秒）"
+                              },
+                              "hidden": {
+                                "type": "boolean",
+                                "description": "名称以 . 开头"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "BAD_REQUEST（相对路径）/ DIRECTORY_UNREADABLE（目录不存在、不是目录或权限不足）"
+          },
+          "500": {
+            "description": "LIST_FAILED"
+          }
+        }
+      }
+    },
+    "/fs/download": {
+      "get": {
+        "summary": "下载/内联预览远端文件（绝对路径）",
+        "description": "按绝对路径返回文件字节流。inline=1 时 Content-Disposition 为 inline（配合按扩展名推断的 MIME 可浏览器内预览）；缺省为 attachment 触发下载。路径是目录时返回 400。",
+        "tags": [
+          "Files"
+        ],
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "文件的绝对路径"
+          },
+          {
+            "name": "inline",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "1 = 内联预览（不触发下载）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "文件字节流（Content-Type 按扩展名推断，缺省 application/octet-stream）",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "path 缺失或相对路径；或指向目录"
+          },
+          "404": {
+            "description": "文件不存在"
+          },
+          "500": {
+            "description": "DOWNLOAD_FAILED"
+          }
+        }
+      }
+    },
+    "/fs/mkdir": {
+      "post": {
+        "summary": "新建远端目录",
+        "description": "在绝对路径 path 目录下新建名为 name 的子目录（等价 mkdir -p 一层）。父目录必须已存在；同名条目返回 409。",
+        "tags": [
+          "Files"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "path",
+                  "name"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "父目录绝对路径（必须已存在）"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "新目录名：非空、不含路径分隔符、不能是 . 或 .."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "创建成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "description": "新建目录的绝对路径"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "BAD_REQUEST（path 非绝对 / name 非法）或父目录不存在"
+          },
+          "409": {
+            "description": "ALREADY_EXISTS：同名条目已存在"
+          },
+          "500": {
+            "description": "MKDIR_FAILED"
+          }
+        }
+      }
+    },
+    "/fs/upload": {
+      "post": {
+        "summary": "上传文件到远端目录（绝对路径）",
+        "description": "把文件写入 ?path= 指定的目标目录。支持 multipart/form-data（一个或多个文件字段，字段名任意、带 filename 即保存）或原始字节流（文件名取 ?filename= 或 X-Filename 头，缺省自动生成）。同名自动追加 -1/-2 后缀，永不覆盖。",
+        "tags": [
+          "Files"
+        ],
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "目标目录绝对路径（必须已存在）"
+          },
+          {
+            "name": "filename",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "原始字节流上传时的文件名"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "一个或多个文件字段（字段名任意，带 filename 即保存）"
+                  }
+                }
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "description": "原始字节流，配合 ?filename= 或 X-Filename 头使用"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "保存结果（含落盘绝对路径）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer"
+                        },
+                        "files": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "path": {
+                                "type": "string",
+                                "description": "落盘绝对路径"
+                              },
+                              "size": {
+                                "type": "integer"
+                              },
+                              "mimeType": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "path 非绝对 / 目标目录不存在 / 请求体为空 / multipart 中无文件字段"
+          },
+          "413": {
+            "description": "超过 maxUploadBytes 上限"
+          },
+          "500": {
+            "description": "UPLOAD_FAILED"
+          }
+        }
+      }
+    },
+    "/fs/remove": {
+      "delete": {
+        "summary": "删除远端文件或目录",
+        "description": "按绝对路径递归删除文件或目录（等价 rm -rf）。禁止删除文件系统根目录（/）与用户主目录根。",
+        "tags": [
+          "Files"
+        ],
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "要删除的文件或目录绝对路径"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string"
+                        },
+                        "removed": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "path 缺失或相对路径"
+          },
+          "403": {
+            "description": "FORBIDDEN：禁止删除根目录或用户主目录根"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "500": {
+            "description": "REMOVE_FAILED"
+          }
+        }
+      }
+    },
+    "/api-keys/auth": {
+      "get": {
+        "summary": "查询鉴权状态",
+        "tags": [
+          "API Keys"
+        ],
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "鉴权开关、有效 Key 数、存储健康度"
+          }
+        }
+      },
+      "put": {
+        "summary": "开启 / 关闭鉴权",
+        "description": "关闭鉴权必须传 confirm: \"disable-auth\"；插件配置中存在 apiKey 时鉴权被强制开启、不可关闭；没有任何有效 Key 时不允许开启鉴权（避免把自己锁在外面）。",
+        "tags": [
+          "API Keys"
+        ],
+        "security": [
+          {
+            "AdminTokenAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "confirm": {
+                    "type": "string",
+                    "enum": [
+                      "disable-auth"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已保存"
+          },
+          "400": {
+            "description": "参数非法，或当前状态不允许该操作"
+          }
+        }
+      }
+    }
+  }
+}

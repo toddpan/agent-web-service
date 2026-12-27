@@ -20,14 +20,14 @@ import {
 
 const pkg = (name) => path.join(PROJECT_ROOT, 'packages', name)
 
-test('引擎表共 6 个引擎，id 齐全', () => {
-  assert.equal(ENGINES.length, 6)
-  assert.deepEqual(ENGINES.map(e => e.id), ['zcode', 'claude-code', 'codex', 'pi', 'opencode', 'dsh'])
+test('引擎表共 7 个引擎，id 齐全', () => {
+  assert.equal(ENGINES.length, 7)
+  assert.deepEqual(ENGINES.map(e => e.id), ['zcode', 'claude-code', 'codex', 'pi', 'opencode', 'antigravity', 'dsh'])
 })
 
 test('CLI 型引擎字段齐全（pkg/host/home/defaultPort/onenatCli/detect）', () => {
   const engines = cliEngines()
-  assert.equal(engines.length, 5)
+  assert.equal(engines.length, 6)
   for (const e of engines) {
     assert.equal(e.kind, KIND_CLI, `${e.id}.kind`)
     for (const field of ['id', 'kind', 'pkg', 'host', 'home', 'defaultPort', 'onenatCli', 'detect']) {

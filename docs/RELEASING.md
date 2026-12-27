@@ -6,9 +6,10 @@
 
 ## 0. 版本对应关系（伞包 ↔ 家族成员）
 
-| 伞包版本 | zcode-web-service | claude-code-web-service | codex-web-service | dsh-web-service（基准） | web-service-contract | 备注 |
+| 伞包版本 | zcode-web-service | claude-code-web-service | codex-web-service | opencode-cli-web-service | antigravity-web-service | dsh-web-service（基准） | web-service-contract | 备注 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0.1.0（2026-12-16） | 0.4.0 | 0.3.0 | 0.1.0 | 0.10.4 | 0.1.1 | 首个合并项目版本 |
+| 0.1.0（2026-12-16） | 0.4.0 | 0.3.0 | 0.1.0 | — | — | 0.10.4 | 0.1.1 | 首个合并项目版本 |
+| 0.4.8（2026-12-27） | 0.4.0 | 0.3.0 | 0.1.0 | 0.1.0 | 0.1.0 | 0.10.4 | 0.1.1 | 新增 `antigravity-web-service`（agy stream-json 引擎，monorepo 直建） |
 
 规则：
 

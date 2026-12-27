@@ -1,0 +1,624 @@
+{
+  "meta": {
+    "source": "dsh-web-service@0.10.4",
+    "sourceRoot": "/Users/tsbj/feyanggit/DHS-test/dsh-web-service/src",
+    "note": "权威基准路由表。class: core=必须同语义实现；degraded=路由必须存在，宿主不支持时返回文档化不支持形状（绝不能 404 Endpoint not found）。路径参数用 dsh 风格 :name；比对时参数名不敏感（:id 与 :sessionId 视为同形）。",
+    "allowedExtra": [
+      "GET /healthz",
+      "GET /questions",
+      "GET /sessions/:id/app-registration",
+      "PUT /sessions/:id/app-registration",
+      "DELETE /sessions/:id/app-registration",
+      "POST /sessions/:id/files/resumable",
+      "GET /settings/api-keys"
+    ]
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/system/status",
+      "class": "core",
+      "notes": "见 3.6：dsh 字段同名同类型 + capabilities 家族扩展位"
+    },
+    {
+      "method": "GET",
+      "path": "/system/updates",
+      "class": "core",
+      "notes": "公开（免鉴权）"
+    },
+    {
+      "method": "GET",
+      "path": "/ping",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/openapi.json",
+      "class": "core",
+      "notes": "公开"
+    },
+    {
+      "method": "GET",
+      "path": "/docs",
+      "class": "core",
+      "notes": "swagger-ui 入口"
+    },
+    {
+      "method": "GET",
+      "path": "/docs/reference",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/docs/assets/:file",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/:id",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/workspaces/:id",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/workspaces/:id",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/:id/sessions",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/sessions",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "POST",
+      "path": "/sessions",
+      "class": "core",
+      "notes": "新增入参 teamMode(3.2)、systemPrompt(3.1)；先校验再建会话"
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/:id",
+      "class": "core",
+      "notes": "回传 teamMode(3.2 恒出现) 与 systemPrompt 元数据(3.1)"
+    },
+    {
+      "method": "PUT",
+      "path": "/sessions/:id",
+      "class": "core",
+      "notes": "新增入参/回传 teamMode(3.2)"
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/:id",
+      "class": "core",
+      "notes": "必须连带清理会话级 systemPrompt"
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/:id/system-prompt",
+      "class": "degraded",
+      "notes": "3.1 全文读回；能力不可用 501 NOT_SUPPORTED"
+    },
+    {
+      "method": "PUT",
+      "path": "/sessions/:id/system-prompt",
+      "class": "degraded",
+      "notes": "3.1；未提供→400 SYSTEM_PROMPT_REQUIRED；''=清空"
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/:id/history",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/:id/stats",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/:id/todos",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/:id/skills",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/:id/permission",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/sessions/:id/permission",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/:id/cancel",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/:id/compact",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/:id/goal",
+      "class": "degraded",
+      "notes": "degraded：宿主无能力→501 SERVICE_UNAVAILABLE 或 2xx supported:false"
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/:id/goal",
+      "class": "degraded",
+      "notes": "degraded：同上；缺 objective→400 INVALID_INPUT"
+    },
+    {
+      "method": "PUT",
+      "path": "/sessions/:id/goal",
+      "class": "degraded",
+      "notes": "degraded：同上"
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/:id/plan",
+      "class": "degraded",
+      "notes": "degraded：{active,pending}"
+    },
+    {
+      "method": "PUT",
+      "path": "/sessions/:id/plan",
+      "class": "degraded",
+      "notes": "degraded：缺 active→400 INVALID_INPUT"
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/:id/prompt",
+      "class": "core",
+      "notes": "同步对话；缺 prompt→400"
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/:id/prompt-stream",
+      "class": "core",
+      "notes": "SSE：connected→delta/reasoning/tool_call/tool_result/usage→turn_end→done([DONE])"
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/:id/events",
+      "class": "core",
+      "notes": "SSE 事件广播：connected + event 帧 {seq,type,data,time}"
+    },
+    {
+      "method": "POST",
+      "path": "/chat/completions",
+      "class": "core",
+      "notes": "OpenAI 兼容；流式 data: chunk + [DONE]"
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/:id/files",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/:id/files",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/:id/files/download",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/:id/files/resumable/:uploadId",
+      "class": "core",
+      "notes": "0.8.x 分片上传状态"
+    },
+    {
+      "method": "PUT",
+      "path": "/sessions/:id/files/resumable/:uploadId",
+      "class": "core",
+      "notes": "分片写入（?offset=）"
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/:id/files/resumable/:uploadId/complete",
+      "class": "core",
+      "notes": "分片完成"
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/:id/files/resumable/:uploadId",
+      "class": "core",
+      "notes": "分片丢弃"
+    },
+    {
+      "method": "GET",
+      "path": "/fs/list",
+      "class": "core",
+      "notes": "0.9.3：OpenAPI 必须声明参数（path/all/files）"
+    },
+    {
+      "method": "GET",
+      "path": "/fs/download",
+      "class": "core",
+      "notes": "0.9.3：OpenAPI 必须声明参数（path!/inline）"
+    },
+    {
+      "method": "POST",
+      "path": "/fs/upload",
+      "class": "core",
+      "notes": "0.9.3：OpenAPI 必须声明（multipart + 原始流；?path!&filename）"
+    },
+    {
+      "method": "POST",
+      "path": "/fs/mkdir",
+      "class": "core",
+      "notes": "0.9.3：OpenAPI 必须声明（JSON body path/name 均必填）"
+    },
+    {
+      "method": "DELETE",
+      "path": "/fs/remove",
+      "class": "core",
+      "notes": "0.9.3：OpenAPI 必须声明（?path!）"
+    },
+    {
+      "method": "GET",
+      "path": "/models",
+      "class": "core",
+      "notes": "teamModeSupported（3.2）"
+    },
+    {
+      "method": "GET",
+      "path": "/models/default",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/models/default",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/providers",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/presets",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/settings",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/:namespace",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/model-config/inspect",
+      "class": "core",
+      "notes": "3.4：自身 runtime 巡检形状；runtime 不符→501 NOT_SUPPORTED"
+    },
+    {
+      "method": "GET",
+      "path": "/model-config/native/inspect",
+      "class": "degraded",
+      "notes": "3.4：CLI 型宿主恒 501 NOT_SUPPORTED（Native model configuration request was refused）"
+    },
+    {
+      "method": "POST",
+      "path": "/model-config/preview",
+      "class": "degraded",
+      "notes": "3.4：同 native 501"
+    },
+    {
+      "method": "POST",
+      "path": "/model-config/apply",
+      "class": "degraded",
+      "notes": "3.4：同 native 501"
+    },
+    {
+      "method": "POST",
+      "path": "/model-config/rollback",
+      "class": "degraded",
+      "notes": "3.4：同 native 501"
+    },
+    {
+      "method": "GET",
+      "path": "/model-config/node/inspect",
+      "class": "degraded",
+      "notes": "3.4：node 桥不可用 503 MODEL_NODE_NOT_INSTALLED"
+    },
+    {
+      "method": "POST",
+      "path": "/model-config/node/preview",
+      "class": "degraded",
+      "notes": "3.4：同 node 503"
+    },
+    {
+      "method": "POST",
+      "path": "/model-config/node/apply",
+      "class": "degraded",
+      "notes": "3.4：同 node 503"
+    },
+    {
+      "method": "POST",
+      "path": "/model-config/node/rollback",
+      "class": "degraded",
+      "notes": "3.4：同 node 503"
+    },
+    {
+      "method": "GET",
+      "path": "/plugins",
+      "class": "core",
+      "notes": "OpenAPI 必须声明"
+    },
+    {
+      "method": "GET",
+      "path": "/skills",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "POST",
+      "path": "/skills",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/skills/:name",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/skills/:name",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/skills/:name",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/skills/:name/body",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/skills/:name/archive",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api-keys",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api-keys",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "PATCH",
+      "path": "/api-keys/:id",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/api-keys/:id",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api-keys/:id/rotate",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "POST",
+      "path": "/api-keys/:id/reveal",
+      "class": "core",
+      "notes": "/reveal 必须进 OpenAPI"
+    },
+    {
+      "method": "POST",
+      "path": "/api-keys/:id/revoke",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api-keys/auth",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "PUT",
+      "path": "/api-keys/auth",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api-keys/service",
+      "class": "core",
+      "notes": "端口/监听范围/运行状态"
+    },
+    {
+      "method": "POST",
+      "path": "/api-keys/service/start",
+      "class": "core",
+      "notes": "宿主进程托管时 501 降级可接受"
+    },
+    {
+      "method": "POST",
+      "path": "/api-keys/service/stop",
+      "class": "core",
+      "notes": "宿主进程托管时 501 降级可接受"
+    },
+    {
+      "method": "GET",
+      "path": "/api-keys/service/free-port",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api-keys/port",
+      "class": "core",
+      "notes": "兼容旧客户端 = /api-keys/service"
+    },
+    {
+      "method": "PUT",
+      "path": "/api-keys/port",
+      "class": "core",
+      "notes": "旧客户端：fixedPort=0 停止，否则启动"
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/:id/questions",
+      "class": "core",
+      "notes": "3.3：source 恒 rest-bridge"
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/:id/answers",
+      "class": "core",
+      "notes": "3.3：409/400/404 错误码语义"
+    },
+    {
+      "method": "GET",
+      "path": "/onenat-relay",
+      "class": "core",
+      "notes": "3.7 OnenatRelayStatus"
+    },
+    {
+      "method": "POST",
+      "path": "/onenat-relay/device/start",
+      "class": "core",
+      "notes": "3.7：返回 Omit<PendingDeviceAuth, deviceCode>"
+    },
+    {
+      "method": "POST",
+      "path": "/onenat-relay/device/cancel",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "POST",
+      "path": "/onenat-relay/start",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "POST",
+      "path": "/onenat-relay/stop",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "POST",
+      "path": "/onenat-relay/unbind",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/onenat-relay/client/update",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "POST",
+      "path": "/onenat-relay/client/install",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "POST",
+      "path": "/onenat-relay/client/upgrade",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/onenat-relay/client/logs",
+      "class": "core",
+      "notes": ""
+    },
+    {
+      "method": "GET",
+      "path": "/onenat-relay/local-token",
+      "class": "core",
+      "notes": "本机回环同源临时令牌；带 X-Forwarded-For→403"
+    }
+  ]
+}

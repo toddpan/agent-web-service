@@ -46,7 +46,7 @@ agent-web-service setup
 
 ```bash
 # 只启用指定引擎（逗号分隔）
-curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --engine claude-code,codex,pi
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --engine claude-code,codex,pi,antigravity
 
 # 安装同时顺便绑定 oneNat（把本地 API 映射到外网）
 curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --login
@@ -90,7 +90,7 @@ curl -X POST http://127.0.0.1:3082/api/v1/chat/completions \
 
 ```bash
 agent-web-service status            # 查看各应用本地 API 地址与运行状态
-agent-web-service scan              # 本机新装了 codex / opencode / pi 后一键发现并启动
+agent-web-service scan              # 本机新装了 codex / opencode / pi / agy 后一键发现并启动
 agent-web-service enable codex      # 启用某个应用的 Web Service
 agent-web-service disable zcode     # 停用某个应用的 Web Service
 agent-web-service start --engine pi # 临时在前台单独运行某一个引擎
@@ -115,6 +115,7 @@ agent-web-service login
  ├── :3083  Codex        ──▶ https://cdx-xxxx.natpass.yikaihui.com/api/v1  ──▶ 公共模板 Codex
  ├── :3091  PI           ──▶ https://pi-xxxx.natpass.yikaihui.com/api/v1   ──▶ 公共模板 PI
  ├── :3084  OpenCode     ──▶ https://oc-xxxx.natpass.yikaihui.com/api/v1   ──▶ 公共模板 OpenCode
+ ├── :3085  Antigravity  ──▶ https://ag-xxxx.natpass.yikaihui.com/api/v1   ──▶ 公共模板 Antigravity
  └── :3081  ZCode        ──▶ https://zc-xxxx.natpass.yikaihui.com/api/v1   ──▶ 公共模板 ZCode
 ```
 
@@ -134,6 +135,7 @@ agent-web-service login
 | `codex` | **Codex** | `http://127.0.0.1:3083/api/v1` | `~/.codex/codex-web-service` | `codex-web-service` (`0.1.0`) | 封装 OpenAI `codex app-server` CLI |
 | `pi` | **PI** | `http://127.0.0.1:3091/api/v1` | `~/.pi/pi-web-service` | `pi-web-service` (`0.4.0`) | 封装 `pi --mode rpc`；原生支持会话级 `systemPrompt` |
 | `opencode` | **OpenCode** | `http://127.0.0.1:3084/api/v1` | `~/.opencode/opencode-web-service` | `opencode-cli-web-service` (`0.1.0`) | 封装 `opencode serve`（HTTP + SSE）；原生支持压缩、计划模式与中断 |
+| `antigravity` | **Antigravity** | `http://127.0.0.1:3085/api/v1` | `~/.antigravity/antigravity-web-service` | `antigravity-web-service` (`0.1.0`) | 封装 Google **agy** CLI（stream-json 无头多轮）；默认自动批准工具权限（可配 `skipPermissions:false`） |
 | `zcode` | **ZCode** | `http://127.0.0.1:3081/api/v1` | `~/.zcode/zcode-web-service` | `zcode-web-service` (`0.4.0`) | 封装 ZCode CLI / macOS App；原生支持 goal / plan / compact |
 | `dsh` | **DSH** | DSH 宿主管理（默认 `3080`） | DSH 宿主管理 | `dsh-web-service` (`0.10.4`) | **契约基准插件**（BSD-3-Clause），装入 DSH 宿主运行（见 `packages/dsh-web-service/INSTALL.md`） |
 
@@ -156,7 +158,7 @@ agent-web-service/
 │   ├── install.sh                 # 一键在线安装脚本（自动补齐 Node + 单后台服务）
 │   ├── sync-shared.mjs / sync-contract.mjs / check-sync.mjs
 │   └── test-all.mjs / contract-all.mjs
-├── packages/                      # 6 个引擎插件 + 共享模块 + 契约套件
+├── packages/                      # 7 个引擎插件 + 共享模块 + 契约套件
 ├── test/                          # 伞包与 Hub 单元测试
 └── docs/                          # INTERFACE-CONTRACT / ARCHITECTURE / RELEASING / PROVENANCE
 ```
@@ -173,4 +175,4 @@ npm run check          # 共享模块 + 契约快照零漂移校验
 
 ## License
 
-伞包与 `zcode` / `claude-code` / `codex` / `pi` / `opencode` 插件采用 **MIT** 协议（见 [LICENSE](LICENSE)）；`packages/dsh-web-service` 保留其 **BSD-3-Clause** 协议。
+伞包与 `zcode` / `claude-code` / `codex` / `pi` / `opencode` / `antigravity` 插件采用 **MIT** 协议（见 [LICENSE](LICENSE)）；`packages/dsh-web-service` 保留其 **BSD-3-Clause** 协议。

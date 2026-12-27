@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.8 — 2026-12-27
+
+- **新增第七个引擎插件 `antigravity-web-service@0.1.0`**（家族首个 monorepo 直建包）：把 Google **Antigravity CLI**（`agy`，stream-json 无头协议）开放成与 dsh-web-service 同一契约的 HTTP + SSE 接口（默认端口 **3085**，契约套件 **113/113**）。引擎为每会话一个 `agy --input-format stream-json` 长驻进程：多轮复用、空闲回收、崩溃后 `--conversation` 复活、SIGINT 取消；默认 `skipPermissions: true` 无人值守（`config.json` 可关）。能力退化面如实降级（systemPrompt `applied:false`、goal/plan 501、提问桥恒空）。
+- 注册面：`lib/engines.mjs` 引擎表 + `scripts/{sync-shared,sync-all,check-sync,test-all}.mjs` 清单 + `scripts/install.sh`（usage/`LEGACY_ENGINE_IDS`/`pkg_of`/`label_of`）+ 中英 README 家族表与 oneNat 拓扑图 + `docs/RELEASING.md` §0 版本表 + `docs/ARCHITECTURE.md` 端口清单（3085）。
+- 测试：`test/engines.test.mjs` 断言更新为 7 引擎；`test/cli.test.mjs` engines 输出断言含 opencode/antigravity。
+
 ## 0.4.7 — 2026-12-23
 
 - 修复 Linux 下 `agent-web-service setup` / 一键安装脚本在 root SSH、无用户 systemd 会话（如容器）环境报 `Failed to connect to bus: No medium found` 而安装失败的问题：新增三级回落——systemd 用户服务不可用时自动改用系统级 systemd 服务（root + 系统 systemd 在运行时），两者均不可用（容器）时回落为 nohup 后台常驻进程并写入 `~/.agent-web-service/hub.pid`；`--uninstall` 同步清理三种形态。

@@ -46,7 +46,7 @@ agent-web-service setup
 
 ```bash
 # Enable specific engines (comma-separated)
-curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --engine claude-code,codex,pi
+curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --engine claude-code,codex,pi,antigravity
 
 # Install AND bind oneNat for public HTTPS access in one step
 curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --login
@@ -87,7 +87,7 @@ Everyday local commands:
 
 ```bash
 agent-web-service status            # List local API URLs, ports, and running status
-agent-web-service scan              # Detect & start newly installed agent CLIs
+agent-web-service scan              # Detect & start newly installed agent CLIs (codex / opencode / pi / agy / …)
 agent-web-service enable codex      # Enable an engine's Web Service
 agent-web-service disable zcode     # Disable an engine's Web Service
 agent-web-service start --engine pi # Run a single engine in the foreground
@@ -110,6 +110,7 @@ One machine (1 background Hub + 1 oneNat tunnel)
  ├── :3083  Codex        ──▶ https://cdx-xxxx.natpass.yikaihui.com/api/v1  ──▶ Shared App: Codex
  ├── :3091  PI           ──▶ https://pi-xxxx.natpass.yikaihui.com/api/v1   ──▶ Shared App: PI
  ├── :3084  OpenCode     ──▶ https://oc-xxxx.natpass.yikaihui.com/api/v1   ──▶ Shared App: OpenCode
+ ├── :3085  Antigravity  ──▶ https://ag-xxxx.natpass.yikaihui.com/api/v1   ──▶ Shared App: Antigravity
  └── :3081  ZCode        ──▶ https://zc-xxxx.natpass.yikaihui.com/api/v1   ──▶ Shared App: ZCode
 ```
 
@@ -127,6 +128,7 @@ One machine (1 background Hub + 1 oneNat tunnel)
 | `claude-code` | **Claude Code** | `http://127.0.0.1:3082/api/v1` | `~/.claude/claude-code-web-service` | `claude-code-web-service` (`0.3.0`) | Wraps `claude` CLI; native session rename, writable default model, USD cost stats |
 | `codex` | **Codex** | `http://127.0.0.1:3083/api/v1` | `~/.codex/codex-web-service` | `codex-web-service` (`0.1.0`) | Wraps OpenAI `codex app-server` CLI |
 | `pi` | **PI** | `http://127.0.0.1:3091/api/v1` | `~/.pi/pi-web-service` | `pi-web-service` (`0.4.0`) | Wraps `pi --mode rpc`; native session `systemPrompt` |
+| `antigravity` | **Antigravity** | `http://127.0.0.1:3085/api/v1` | `~/.antigravity/antigravity-web-service` | `antigravity-web-service` (`0.1.0`) | Wraps the Google **agy** CLI (stream-json headless multi-turn); auto-approves tool permissions by default (config `skipPermissions:false`) |
 | `opencode` | **OpenCode** | `http://127.0.0.1:3084/api/v1` | `~/.opencode/opencode-web-service` | `opencode-cli-web-service` (`0.1.0`) | Wraps `opencode serve` (HTTP + SSE); native compact, plan mode, and interrupt |
 | `zcode` | **ZCode** | `http://127.0.0.1:3081/api/v1` | `~/.zcode/zcode-web-service` | `zcode-web-service` (`0.4.0`) | Wraps ZCode CLI / macOS App; native goal / plan / compact |
 | `dsh` | **DSH** | Host-managed (`3080`) | Host-managed | `dsh-web-service` (`0.10.4`) | **Contract baseline plugin** (BSD-3-Clause); installed inside the DSH host (`packages/dsh-web-service/INSTALL.md`) |
@@ -149,5 +151,5 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for adding new agent engines an
 
 ## License
 
-Umbrella and `zcode` / `claude-code` / `codex` / `pi` / `opencode` plugins: **MIT** ([LICENSE](LICENSE)).
+Umbrella and `zcode` / `claude-code` / `codex` / `pi` / `opencode` / `antigravity` plugins: **MIT** ([LICENSE](LICENSE)).
 `packages/dsh-web-service`: **BSD-3-Clause** (original license preserved in package).

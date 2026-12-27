@@ -7,13 +7,13 @@
 #   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash
 #
 # 带参数示例：
-#   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --engine claude-code,codex,pi
+#   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --engine claude-code,codex,pi,antigravity
 #   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --login
 #   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --login --server https://natpass.yikaihui.com --name MyMac
 #   curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scripts/install.sh | bash -s -- --uninstall
 #
 # 常用选项：
-#   --engine auto|all|zcode[,claude-code][,codex][,pi][,opencode]   指定启用引擎（默认 auto 自动探测）
+#   --engine auto|all|zcode[,claude-code][,codex][,pi][,opencode][,antigravity]   指定启用引擎（默认 auto 自动探测）
 #   --version <ver>      指定安装版本（默认 latest）
 #   --login              安装完成后顺便绑定 oneNat（把本地 API 映射到外网；默认不绑定，纯本地开箱即用）
 #   --server <URL>       配合 --login 指定 oneNat 服务端地址（默认 https://natpass.yikaihui.com）
@@ -39,9 +39,9 @@ warn() { printf "${C_YELLOW}⚠${C_RESET} %s\n" "$*" >&2; }
 die()  { printf "${C_RED}✗ %s${C_RESET}\n" "$*" >&2; exit 1; }
 
 # ---------- 引擎元信息（用于清理旧版逐引擎常驻服务） ----------
-LEGACY_ENGINE_IDS="zcode claude-code codex pi opencode"
-pkg_of()   { case "$1" in zcode) echo "zcode-web-service";; claude-code) echo "claude-code-web-service";; codex) echo "codex-web-service";; pi) echo "pi-web-service";; opencode) echo "opencode-cli-web-service";; esac; }
-label_of() { case "$1" in zcode) echo "com.zcode.webservice";; claude-code) echo "com.claude-code.webservice";; codex) echo "com.codex.webservice";; pi) echo "com.pi.webservice";; opencode) echo "com.opencode.webservice";; esac; }
+LEGACY_ENGINE_IDS="zcode claude-code codex pi opencode antigravity"
+pkg_of()   { case "$1" in zcode) echo "zcode-web-service";; claude-code) echo "claude-code-web-service";; codex) echo "codex-web-service";; pi) echo "pi-web-service";; opencode) echo "opencode-cli-web-service";; antigravity) echo "antigravity-web-service";; esac; }
+label_of() { case "$1" in zcode) echo "com.zcode.webservice";; claude-code) echo "com.claude-code.webservice";; codex) echo "com.codex.webservice";; pi) echo "com.pi.webservice";; opencode) echo "com.opencode.webservice";; antigravity) echo "com.antigravity.webservice";; esac; }
 
 # ---------- 参数解析 ----------
 ENGINE_MODE="auto"

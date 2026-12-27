@@ -34,6 +34,7 @@ const ORDER = [
   'codex-web-service',
   'pi-web-service',
   'opencode-cli-web-service',
+  'antigravity-web-service',
   'onenat-relay',
   'web-service-shared',
 ]

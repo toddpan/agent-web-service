@@ -139,7 +139,7 @@ packages/web-service-contract   ──sync-contract.mjs─▶ <插件>/test/cont
          `DEFAULT_CONFIG`、`SERVICE_VERSION`（版本以 package.json 为单一事实来源）；
    - [ ] `server/service.mjs` 是进程薄壳：`--config/--port/--data-dir`，
          `--port 0` 随机端口，SIGTERM 优雅退出码 0，启动日志含 `listening` 与 data dir；
-   - [ ] 默认端口不与家族冲突（3081 zcode / 3082 claude-code / codex 待定 / dsh 由宿主管理）。
+   - [ ] 默认端口不与家族冲突（3081 zcode / 3082 claude-code / 3083 codex / 3084 opencode / 3085 antigravity / 3091 pi / dsh 由宿主管理）。
 2. **测试夹具**（契约 4.2/4.3）：
    - [ ] `test/fake-engine.mjs`：`FakeEngine` 实现路由层实际调用的全部引擎方法，
          事件形状与真实引擎一致，暴露 `fake.calls` / `fake.queuePrompt`；
