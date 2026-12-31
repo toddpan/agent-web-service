@@ -71,9 +71,14 @@ test('onenat dsh login：非零退出并给出提示', () => {
   assert.ok(/DSH|插件|dsh-onenat/.test(text), '应提示 dsh 的 oneNat CLI 归属（插件形态）')
 })
 
-test('onenat 缺引擎参数：退出码 2', () => {
-  const r = runCli(['onenat'])
-  assert.equal(r.code, 2)
+test('onenat 缺引擎参数：走节点级登录，不再按「未知引擎」退出码 2 报错', () => {
+  // v0.4.0（b413224）起 `onenat` 无参数等价于 `onenat login`（节点级单隧道绑定，进入登录流程），
+  // 旧断言「缺引擎参数 → 退出码 2」与该已发布行为冲突：联网时挂在设备码授权等待、离线时非 2 退出，
+  // 全量套件在 v0.4.0 后任何环境都红。改为锁定新语义：短超时内退出（或被超时杀掉）但绝不命中
+  // 「未知引擎」分支（退出码 2 且报「未知引擎」）。
+  const r = runCli(['onenat'], 8000)
+  const isUnknownEngine = r.code === 2 && /未知引擎/.test(r.stdout + r.stderr)
+  assert.ok(!isUnknownEngine, '无参数不应触发「未知引擎」报错')
 })
 
 test('onenat nope status：未知引擎 → 退出码 2', () => {

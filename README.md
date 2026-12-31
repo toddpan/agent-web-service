@@ -67,24 +67,30 @@ curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scri
 
 ## 功能一：直接作为本地 Web Service API 使用（无需 oneNat）
 
-安装完成后，每个已检测到的 CLI 应用都已监听在各自本地端口，立刻就能调用：
+安装完成后，每个已检测到的 CLI 应用都已监听在各自本地端口。数据面默认开启鉴权，**首次调用前先取一个 API Key**（Key 明文保存在各引擎数据目录的 `api-keys.json`，取首个 `status:active` 的 `plaintext`；全新安装没有 `config.json`，不要读它的 `apiKeys` 字段）：
 
 ```bash
 # 1. 查看所有已启动应用的本地 API 地址与端口
 agent-web-service status
 
-# 2. 健康检查（以 Claude Code 默认端口 3082 为例）
+# 2. 取首个可用 API Key（以 Claude Code 为例；其他引擎把目录换成各自数据目录即可）
+KEY=$(python3 -c "import json,os; ks=[k for k in json.load(open(os.path.expanduser('~/.claude/claude-code-web-service/api-keys.json')))['keys'] if k.get('status')=='active' and k.get('plaintext')]; print(ks[0]['plaintext'] if ks else '')")
+
+# 3. 健康检查（以 Claude Code 默认端口 3082 为例）
 curl http://127.0.0.1:3082/api/v1/healthz
 
-# 3. 直接用 OpenAI 兼容接口发起一次对话（流式 SSE 或非流式均可）
+# 4. 带 Key 用 OpenAI 兼容接口发起一次对话（流式 SSE 或非流式均可）
 curl -X POST http://127.0.0.1:3082/api/v1/chat/completions \
+  -H "Authorization: Bearer $KEY" \
   -H "Content-Type: application/json" \
   -d '{"messages":[{"role":"user","content":"你好，简要介绍一下当前目录"}]}'
 ```
 
+> 找不到 Key 或想新建/轮换 Key：打开对应引擎的 **API Key 管理页**（`http://127.0.0.1:<端口>/api/v1/settings/api-keys`，仅本机可打开）一键创建并复制；Key 文件位置也列在页面与 `agent-web-service status` 输出中。
+
 - **在线接口文档**：`http://127.0.0.1:<端口>/api/v1/docs`（完整 101 条路由与 OpenAPI Spec `/api/v1/openapi.json`）
 - **API Key 管理页**：`http://127.0.0.1:<端口>/api/v1/settings/api-keys`（按需开启鉴权、创建/轮换 Key）
-- **本地统一控制台**：[`http://127.0.0.1:3079`](http://127.0.0.1:3079)（一屏管理全部应用的启停、文档入口与扫描新 CLI）
+- **本地统一控制台**：[`http://127.0.0.1:3079`](http://127.0.0.1:3079)（一屏管理全部应用的启停、文档入口与扫描新 CLI；Hub 管理 API 同样仅回环可达，非本机 403）
 
 常用本地管理命令：
 
@@ -95,6 +101,12 @@ agent-web-service enable codex      # 启用某个应用的 Web Service
 agent-web-service disable zcode     # 停用某个应用的 Web Service
 agent-web-service start --engine pi # 临时在前台单独运行某一个引擎
 ```
+
+### 部署形态与安全边界（统一 Hub）
+
+- `agent-web-service setup` 只注册**一个**后台服务：macOS launchd `com.agent-web-service.hub`，Linux systemd `agent-web-service.service`（无用户/系统 systemd 时回落 nohup 常驻进程）。旧文档里的单引擎 launchd label（如 `com.pi.webservice`、`com.codex.webservice`、`com.antigravity.webservice`）**仅在旧版单引擎部署下存在**，Hub 部署下查不到属正常，排障一律先查 Hub。
+- 各引擎数据目录（如 `~/.pi/pi-web-service/`）下的 `config.json` 是**懒创建**文件：服务启动只读取、不写入，首次写配置（改端口/开关远程等）时才生成，**全新安装不存在**——不要把它当作必存在的文件去读（尤其不要读它的 `apiKeys` 字段取 Key，Key 明文在 `api-keys.json`）。
+- 管理面（各引擎 `/api-keys*`、`/settings/api-keys`、`/model-config/*`、`/onenat-relay/*`）安全模型：**跨源请求一律 403**；管理令牌一律比对各引擎数据目录 `admin-token` 文件值（48 hex，惰性生成），令牌错误 401（`ADMIN_UNAUTHORIZED`）、失败累计触发 429（`RATE_LIMITED`）。**pi / zcode 的管理令牌对所有请求（含回环）强制校验**（对齐 dsh 安全模型：回环限制是必要非充分防线——本机其他用户/进程、SSRF 类链条、反代穿透都可触达回环）；其余引擎回环免令牌，非回环请求需 `adminRemoteAccess:true` + `X-Admin-Token`。pi 引擎进一步收紧为**仅本机**（`adminRemoteAccess` 一律忽略，非回环直接 403）。Hub 自身管理 API（`127.0.0.1:3079`）同样仅回环可达。
 
 ---
 
@@ -133,13 +145,14 @@ agent-web-service login
 | --- | --- | --- | --- | --- | --- |
 | `claude-code` | **Claude Code** | `http://127.0.0.1:3082/api/v1` | `~/.claude/claude-code-web-service` | `claude-code-web-service` (`0.3.0`) | 封装 `claude` CLI；支持会话真重命名、默认模型与 USD 成本统计 |
 | `codex` | **Codex** | `http://127.0.0.1:3083/api/v1` | `~/.codex/codex-web-service` | `codex-web-service` (`0.1.0`) | 封装 OpenAI `codex app-server` CLI |
-| `pi` | **PI** | `http://127.0.0.1:3091/api/v1` | `~/.pi/pi-web-service` | `pi-web-service` (`0.4.0`) | 封装 `pi --mode rpc`；原生支持会话级 `systemPrompt` |
+| `pi` | **PI** | `http://127.0.0.1:3091/api/v1` | `~/.pi/pi-web-service` | `pi-web-service` (`0.4.1`) | 封装 `pi --mode rpc`；原生支持会话级 `systemPrompt` |
 | `opencode` | **OpenCode** | `http://127.0.0.1:3084/api/v1` | `~/.opencode/opencode-web-service` | `opencode-cli-web-service` (`0.1.0`) | 封装 `opencode serve`（HTTP + SSE）；原生支持压缩、计划模式与中断 |
 | `antigravity` | **Antigravity** | `http://127.0.0.1:3085/api/v1` | `~/.antigravity/antigravity-web-service` | `antigravity-web-service` (`0.1.0`) | 封装 Google **agy** CLI（stream-json 无头多轮）；默认自动批准工具权限（可配 `skipPermissions:false`） |
 | `zcode` | **ZCode** | `http://127.0.0.1:3081/api/v1` | `~/.zcode/zcode-web-service` | `zcode-web-service` (`0.4.0`) | 封装 ZCode CLI / macOS App；原生支持 goal / plan / compact |
 | `dsh` | **DSH** | DSH 宿主管理（默认 `3080`） | DSH 宿主管理 | `dsh-web-service` (`0.10.4`) | **契约基准插件**（BSD-3-Clause），装入 DSH 宿主运行（见 `packages/dsh-web-service/INSTALL.md`） |
 
-所有 CLI 引擎通过 **14 suite / 113 项**契约一致性测试（`packages/web-service-contract`）保证接口一致。
+所有 CLI 引擎通过 **14 suite / 113 项**家族统一契约检查（`packages/web-service-contract`）保证接口一致。
+> 口径说明：**113 项**是家族统一契约套件（`packages/web-service-contract`，跨插件同表逐条校验）的检查项数；各引擎插件 `npm test` 的总数 = 113 项契约检查 + 该插件自有单元测试数，两者口径不同、不矛盾（例：pi 包 `npm test` 共 177 项 = 113 项家族契约 + 本包自有单测，见 `packages/pi-web-service/README.md` 的口径换算）。
 
 ---
 
@@ -166,7 +179,7 @@ agent-web-service/
 ```bash
 npm install            # 安装 workspace 软链（零外部运行时依赖）
 npm test               # 全仓单测
-npm run test:contract  # 每个 CLI 插件 113 项契约验收
+npm run test:contract  # 每个 CLI 插件 113 项家族统一契约验收（插件 npm test 总数 = 113 契约 + 自有单测）
 npm run sync           # 重新分发共享模块与契约快照
 npm run check          # 共享模块 + 契约快照零漂移校验
 ```

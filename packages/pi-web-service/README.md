@@ -11,9 +11,11 @@
 ## 测试与契约
 
 ```bash
-npm test                # 无参 node --test：test/unit/* 单测 + test/contract 契约套件（168 项）
+npm test                # 无参 node --test：test/unit/* 单测 + test/contract 契约套件（共 177 项）
 npm run test:contract   # 仅契约一致性套件（113 项，跨插件同表逐条校验）
 ```
+
+> **177 与 113 的口径换算**：`npm test` 总数 = 113 项家族统一契约检查（`test/contract/`，即 `packages/web-service-contract` 快照，所有 CLI 引擎同一张表）+ 本包自有单元测试（`test/unit/*` 共 45 个 test()；177 为 node --test 全量运行口径，含子测试与夹具级用例）。113 是跨插件统一的家族契约项数，177 是本包全量测试项数，两者不矛盾；伞包 README 中的「14 suite / 113 项」指前者。
 
 ## 架构
 
@@ -105,6 +107,8 @@ bash scripts/install.sh                    # 默认 127.0.0.1:3091，数据目�
 # bash scripts/install.sh --pi-cli /path/to/pi --default-mode plan
 ```
 
+> 统一后台服务部署（推荐）：用伞包 `agent-web-service setup`（或一键 `scripts/install.sh`）注册单一 Hub 后台服务（macOS `com.agent-web-service.hub` / Linux `agent-web-service.service`），pi 作为引擎子进程随 Hub 常驻并自动拉起；本包 `scripts/install.sh` 为单引擎独立安装路径（旧版形态，注册独立 launchd/systemd 服务）。技能安装见 `scripts/install-skill.sh`。
+
 装完验证：
 
 ```bash
@@ -150,7 +154,10 @@ curl -X POST $BASE/sessions/$SID/files -H "X-API-Key: $KEY" -F "file=@a.txt"
 ```bash
 bash scripts/uninstall.sh           # 停服务、删 plist（保留 ~/.pi/pi-web-service/）
 tail -50 ~/.pi/pi-web-service/logs/service.log
-launchctl kickstart -k gui/$(id -u)/com.pi.webservice   # 改配置后重启
+# 统一 Hub 部署（agent-web-service setup）下改配置后重启 Hub（连带重启本引擎）：
+#   macOS:  launchctl kickstart -k gui/$(id -u)/com.agent-web-service.hub
+#   Linux:  systemctl --user restart agent-web-service.service
+# 单引擎 label com.pi.webservice 仅在旧版单引擎部署下存在，Hub 部署下勿用。
 ```
 
 | 现象 | 处理 |

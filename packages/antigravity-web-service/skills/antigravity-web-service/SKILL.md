@@ -5,13 +5,25 @@ description: 把本机 Google Antigravity CLI（agy）封装成 HTTP + SSE REST 
 
 # antigravity-web-service 服务操作
 
-本机常驻服务（launchd，`com.antigravity.webservice`），默认 `http://127.0.0.1:3085/api/v1`，把 **`agy` CLI（stream-json 无头协议）** 开放成 REST + SSE。接口形状与 dsh-web-service 家族一致：成功 `{ok:true, data, timestamp}`，失败 `{ok:false, error, code?, timestamp}`。
+本机常驻服务，默认 `http://127.0.0.1:3085/api/v1`，把 **`agy` CLI（stream-json 无头协议）** 开放成 REST + SSE。接口形状与 dsh-web-service 家族一致：成功 `{ok:true, data, timestamp}`，失败 `{ok:false, error, code?, timestamp}`。
+
+## 部署形态（统一 Hub）
+
+- 统一后台服务（伞包 `agent-web-service`，setup 注册）：macOS launchd `com.agent-web-service.hub`；Linux systemd `agent-web-service.service`；无 systemd 环境回落 nohup。Hub 以子进程方式启动每个启用的引擎（含 antigravity，默认 `127.0.0.1:3085`），随 Hub 常驻、崩溃自动拉起。
+- 单引擎 launchd label `com.antigravity.webservice` **仅在旧版单引擎部署下存在**；`agent-web-service setup` 一键安装后不存在该独立服务，排障一律先查 Hub。
+- 数据目录：`~/.antigravity/antigravity-web-service/`（`api-keys.json`、`admin-token`、`logs/`；`config.json` 为**懒创建**——服务启动只读取不写入，首次写配置/改端口时才生成，全新安装不存在）。
 
 ## 连接
 
-- 服务地址：`http://127.0.0.1:3085/api/v1`（配置 `~/.antigravity/antigravity-web-service/config.json` 的 `port`/`bind`）
-- 鉴权：请求头 `Authorization: Bearer <key>` 或 `X-API-Key`。Key 在 `~/.antigravity/antigravity-web-service/config.json` 的 `apiKeys`（`ows_` 前缀），或经设置页管理
-- 本机访问管理面（`/api-keys*`、`/model-config/*`、`/onenat-relay/*`）免令牌；远程需 `adminRemoteAccess:true` + `X-Admin-Token`（令牌 `~/.antigravity/antigravity-web-service/admin-token`）
+- 服务地址：`http://127.0.0.1:3085/api/v1`（配置 `~/.antigravity/antigravity-web-service/config.json` 的 `port`/`bind`；该文件懒创建，全新安装不存在）
+- 鉴权：请求头 `Authorization: Bearer <key>` 或 `X-API-Key`。Key 明文在 `~/.antigravity/antigravity-web-service/api-keys.json` 的 `keys[]`（`ows_` 前缀，取首个 `status:active` 的 `plaintext`），或经设置页管理。**不要读 `config.json` 的 `apiKeys` 字段**（全新安装无此文件，照读直接 FileNotFoundError）。
+- KEY 提取（可直接执行）：
+
+```bash
+KEY=$(python3 -c "import json,os; ks=[k for k in json.load(open(os.path.expanduser('~/.antigravity/antigravity-web-service/api-keys.json')))['keys'] if k.get('status')=='active' and k.get('plaintext')]; print(ks[0]['plaintext'] if ks else '')")
+```
+
+- 管理面（`/api-keys*`、`/model-config/*`、`/onenat-relay/*`）：回环请求免管理令牌；跨源一律 403（`FORBIDDEN_ORIGIN`）；远程需 `adminRemoteAccess:true` + `X-Admin-Token`（令牌 `~/.antigravity/antigravity-web-service/admin-token`），令牌错误 401（`ADMIN_UNAUTHORIZED`）、失败累计限流 429（`RATE_LIMITED`）。
 - 文档：`GET /openapi.json`、Swagger `GET /docs/reference`；健康探针 `GET /healthz`
 - 前置：agy 已登录（`agy login --status`）；服务默认 `skipPermissions:true`（agy 无人值守执行工具）
 
@@ -45,8 +57,8 @@ agy stream-json 无头通道没有交互应答入口：`GET /sessions/:id/questi
 
 ## 运维
 
-- 日志：`~/.antigravity/antigravity-web-service/logs/service.log`（找 `agy spawn` / `agy exited`）
-- 重启：`launchctl kickstart -k gui/$(id -u)/com.antigravity.webservice`
+- 日志：`~/.antigravity/antigravity-web-service/logs/service.log`（找 `agy spawn` / `agy exited`）；Hub 日志 `~/.agent-web-service/logs/hub.err.log`
+- 重启：macOS `launchctl kickstart -k gui/$(id -u)/com.agent-web-service.hub`（统一 Hub，连带重启引擎；单引擎 label `com.antigravity.webservice` 仅旧版单引擎部署存在）；Linux `systemctl --user restart agent-web-service.service`
 - 会话进程锁：同一 agy conversation 不能同时被 CLI/Hub/本服务打开——占用时复活会失败并如实报错
 - oneNat 公网：`antigravity-onenat login|status|logout|logs`，或设置页「公网中继 · oneNat」标签
 

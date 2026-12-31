@@ -61,13 +61,25 @@ export async function startHarness({ dataDir, cfg: overrides = {}, deps = {} } =
 
   // ---------- HTTP 辅助 ----------
 
-  async function call(method, reqPath, { body, headers = {}, raw, signal } = {}) {
+  // 管理面路由（rejectAdmin 同一闸：/api-keys*、/model-config*、/onenat-relay*、/onenat*、
+  // /workbuddy*）：夹具自动附带管理令牌（含回环，token 取自 keyStore.ensureAdminToken()）。
+  // 显式 headers 优先于自动附带；adminAuth:false 可关闭自动附带（用于 401/限流负路径用例）。
+  const ADMIN_ROUTE_RE = /^\/(api-keys|model-config|onenat-relay|onenat|workbuddy)(\/|$|\?)/
+  function adminHeaders() {
+    let token = ''
+    try { token = app.keyStore?.ensureAdminToken?.() || '' } catch { /* 令牌不可用则不带 */ }
+    return token ? { 'x-admin-token': token } : {}
+  }
+
+  async function call(method, reqPath, { body, headers = {}, raw, signal, adminAuth } = {}) {
     const ac = new AbortController()
     const timer = setTimeout(() => ac.abort(new Error(`call timeout after ${CALL_TIMEOUT_MS}ms: ${method} ${reqPath}`)), CALL_TIMEOUT_MS)
     if (signal) signal.addEventListener('abort', () => ac.abort(signal.reason), { once: true })
     try {
       const url = reqPath.startsWith('http') ? reqPath : base + reqPath
-      const fetchOpts = { method, headers: { ...headers }, signal: ac.signal }
+      const routePath = reqPath.startsWith('http') ? new URL(reqPath).pathname : reqPath.split('?')[0]
+      const autoAdmin = adminAuth !== false && !reqPath.startsWith('http') && ADMIN_ROUTE_RE.test(routePath)
+      const fetchOpts = { method, headers: { ...(autoAdmin ? adminHeaders() : {}), ...headers }, signal: ac.signal }
       const upper = method.toUpperCase()
       if (!['GET', 'HEAD'].includes(upper)) {
         if (raw !== undefined) {
@@ -157,7 +169,11 @@ export async function startHarness({ dataDir, cfg: overrides = {}, deps = {} } =
   }
 
   /** 管理面请求头：回环下兄弟插件免管理令牌，恒为空对象 */
-  function adminHeaders() { return {} }
+  function adminHeaders() {
+    let token = ''
+    try { token = app.keyStore?.ensureAdminToken?.() || '' } catch { /* 令牌不可用则不带 */ }
+    return token ? { 'x-admin-token': token } : {}
+  }
 
   async function close() {
     try { await app.close() } catch { /* 尽力而为 */ }

@@ -1,6 +1,7 @@
 // routes/keys.mjs — API Key 管理（设置页 + 管理接口，对齐 dsh api-keys.ts）
-// 管理面鉴权：回环免令牌直接管理；跨源拒绝；adminRemoteAccess 放开的远程请求仍需
-// X-Admin-Token/Bearer 管理令牌（令牌只对非回环生效），并保留失败限流。
+// 管理面鉴权（对齐 dsh 安全模型）：回环限制 + 跨源拒绝 + **真实校验 X-Admin-Token/Bearer
+// 管理令牌（对所有请求生效，含回环）** + 失败限流。回环限制是必要非充分防线——本机其他
+// 用户/进程、SSRF 类链条、反代穿透都可触达回环，故令牌一律比对数据目录 admin-token 文件值。
 // rejectAdmin 导出供全插件管理面共用（model-config、onenat-relay 走同一把闸），见 app.mjs。
 import { sendJson } from '../http.mjs'
 import { FailureRateLimiter, validateKeyInput } from '../keys-store.mjs'
@@ -55,23 +56,24 @@ export async function rejectAdmin(req, res, store, opts) {
     return true
   }
   store.ensureReady()
-  // 本机（回环）请求免管理令牌：同用户本机进程本就读得到令牌文件，令牌在本机只是摩擦。
-  // 管理令牌只在远程管理（adminRemoteAccess: true 且来源非回环）时校验。
-  if (!isLoopback(req)) {
-    if (adminFailLimiter.isLimited(ip)) {
-      sendJson(res, 429, { ok: false, error: 'Too many failed admin authentication attempts, please retry later', code: 'RATE_LIMITED' })
-      return true
-    }
-    const token = extractToken(req, 'x-admin-token', true)
-    if (!store.verifyAdminToken(token)) {
-      adminFailLimiter.record(ip)
-      sendJson(res, 401, {
-        ok: false,
-        error: `Unauthorized: 远程管理需要管理令牌（Admin Token）。令牌存放于 ${store.adminTokenPath} 文件（在运行本服务的那台机器上查看）。`,
-        code: 'ADMIN_UNAUTHORIZED',
-      })
-      return true
-    }
+  // 对齐 dsh：超限直接短路，不做任何令牌比对（不给暴力试探保留反馈回路）
+  if (adminFailLimiter.isLimited(ip)) {
+    sendJson(res, 429, { ok: false, error: 'Too many failed admin authentication attempts, please retry later', code: 'RATE_LIMITED' })
+    return true
+  }
+  // admin-token 惰性落盘：任何管理请求都先确保令牌文件存在（管理页展示路径 / hub 取值才有依据）
+  store.ensureAdminToken()
+  // 对齐 dsh：管理令牌对所有请求（含回环）强制校验 —— 回环限制是必要非充分防线
+  //（本机其他用户/进程、SSRF 类链条、反代穿透都可触达回环），令牌一律比对文件值。
+  const token = extractToken(req, 'x-admin-token', true)
+  if (!store.verifyAdminToken(token)) {
+    adminFailLimiter.record(ip)
+    sendJson(res, 401, {
+      ok: false,
+      error: `Unauthorized: 缺少或错误的管理令牌（Admin Token）。令牌存放于 ${store.adminTokenPath} 文件（在运行本服务的那台机器上执行 cat 获取）。`,
+      code: 'ADMIN_UNAUTHORIZED',
+    })
+    return true
   }
   return false
 }

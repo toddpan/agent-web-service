@@ -1,15 +1,19 @@
 // routes/keys.mjs — API Key 管理（设置页 + 管理接口，对齐 dsh api-keys.ts）
-// 管理面鉴权：**仅允许本机（回环）访问**；跨源拒绝；非回环一律 403 —— 配置
-// adminRemoteAccess 已不生效（本插件把密钥管理收紧为本地-only）。反代穿透防护：
-// 带 x-forwarded-for / x-real-ip 且解析出的源地址非回环时同样视为远程并拒绝。
-// 远程管理可改用 SSH 端口转发后从本机打开。
+// 管理面鉴权（对齐 dsh 安全模型）：**仅允许本机（回环）访问** + 跨源拒绝 + **真实校验
+// X-Admin-Token/Bearer 管理令牌（对所有请求生效，含回环）** + 失败限流。回环限制是必要
+// 非充分防线——本机其他用户/进程、SSRF 类链条、反代穿透都可触达回环，故令牌一律比对
+// 数据目录 admin-token 文件值（48 hex，惰性生成）。反代穿透防护：带 x-forwarded-for /
+// x-real-ip 且解析出的源地址非回环时同样视为远程并拒绝。远程管理可改用 SSH 端口转发。
 import { sendJson } from '../http.mjs'
-import { validateKeyInput } from '../keys-store.mjs'
+import { FailureRateLimiter, validateKeyInput } from '../keys-store.mjs'
 import { generateApiKeysHtml } from './keys-page.mjs'
 import { collectLanIpv4 } from '../netinfo.mjs'
 import { createServer as createNetServer } from 'node:net'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+
+// 对齐 dsh：60s 窗口 10 次令牌校验失败即限流（超限短路 429，不给暴力试探保留反馈回路）
+const adminFailLimiter = new FailureRateLimiter(10, 60_000)
 
 function clientIp(req) { return req.socket?.remoteAddress || 'unknown' }
 
@@ -54,10 +58,11 @@ function noStore(res) {
   res.setHeader('Pragma', 'no-cache')
 }
 
-/** 管理面守卫（本机回环 + 拒绝跨源）：keys 与 onenat 管理接口共用同一实现。
- * store 可省略（onenat 路由不需要 Key 存储预热）。 */
+/** 管理面守卫（本机回环 + 拒绝跨源 + 真实管理令牌校验）：keys 与 onenat 管理接口共用
+ * 同一实现。store 可省略（调用方未绑定 Key 存储时跳过令牌校验，仅保留回环/跨源限制）。 */
 export async function rejectAdmin(req, res, store) {
   noStore(res)
+  const ip = clientIp(req)
   if (isCrossOrigin(req)) {
     sendJson(res, 403, { ok: false, error: 'Forbidden: cross-origin request rejected', code: 'FORBIDDEN_ORIGIN' })
     return true
@@ -71,7 +76,25 @@ export async function rejectAdmin(req, res, store) {
     })
     return true
   }
+  // 对齐 dsh：超限直接短路，不做任何令牌比对（不给暴力试探保留反馈回路）
+  if (adminFailLimiter.isLimited(ip)) {
+    sendJson(res, 429, { ok: false, error: 'Too many failed admin authentication attempts, please retry later', code: 'RATE_LIMITED' })
+    return true
+  }
   store?.ensureReady()
+  // admin-token 惰性落盘：任何管理请求都先确保令牌文件存在（管理页展示路径 / hub 取值才有依据）
+  store?.ensureAdminToken?.()
+  // 对齐 dsh：管理令牌对回环请求同样强制校验（比对数据目录 admin-token 文件值，常量时间语义）
+  const token = extractToken(req, 'x-admin-token', true)
+  if (store && !store.verifyAdminToken(token)) {
+    adminFailLimiter.record(ip)
+    sendJson(res, 401, {
+      ok: false,
+      error: `Unauthorized: 缺少或错误的管理令牌（Admin Token）。令牌存放于 ${store.adminTokenPath} 文件（在运行本服务的那台机器上执行 cat 获取）。`,
+      code: 'ADMIN_UNAUTHORIZED',
+    })
+    return true
+  }
   return false
 }
 

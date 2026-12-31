@@ -21,7 +21,7 @@ bash <skill-base>/../../scripts/install.sh     # 安装或更新（同步最新 
 bash <skill-base>/../../scripts/uninstall.sh   # 卸载（保留数据目录）
 ```
 
-首次安装自动生成 `config.json`（含一个 `zws_` 开头数据面 Key）与 `admin-token`。把 Key/令牌的**文件路径**告诉用户，不要在聊天里打印完整值。注意：本机访问密钥管理页/管理接口无需 admin-token，仅远程管理（`adminRemoteAccess:true`）才需要。
+首次安装自动生成 `config.json`（含一个 `zws_` 开头数据面 Key）与 `admin-token`。把 Key/令牌的**文件路径**告诉用户，不要在聊天里打印完整值。注意：管理令牌对本机（回环）访问同样强制校验（对齐 dsh 安全模型，令牌错误 401 `ADMIN_UNAUTHORIZED`、失败累计限流 429），令牌值在数据目录 `admin-token` 文件（48 hex）。
 
 ## 状态与排障
 
@@ -38,7 +38,7 @@ tail -30 ~/.zcode/zcode-web-service/logs/launchd.err.log
 
 ## API 速查（完整：/api/v1/docs 与 /api/v1/openapi.json）
 
-数据面鉴权 `Authorization: Bearer <key>` 或 `X-API-Key`；管理面（/api-keys*）本机回环免凭证，远程管理需 `X-Admin-Token`（admin-token 文件，前提 `adminRemoteAccess:true`）。数据面远程访问需 config `allowRemote:true`（默认 false）。
+数据面鉴权 `Authorization: Bearer <key>` 或 `X-API-Key`；管理面（/api-keys*）需管理令牌 `X-Admin-Token`（对回环与非回环请求一律强制校验，比对 admin-token 文件值；对齐 dsh 安全模型），令牌错误 401、失败累计限流 429。数据面远程访问需 config `allowRemote:true`（默认 false）。
 
 ```bash
 KEY=$(python3 -c "import json;print(json.load(open('$HOME/.zcode/zcode-web-service/config.json'))['apiKeys'][0])")
@@ -82,4 +82,4 @@ curl -s $B/chat/completions -H "X-API-Key: $KEY" -H "Content-Type: application/j
 
 - 该 API 等于把「能在本机执行命令的智能体」开放到网络。默认只绑 127.0.0.1；开远程必须确认 Key 强度，建议前置 nginx TLS 反代或防火墙白名单。
 - 远程调用慎用 `mode:"yolo"`（全自动执行、无确认）。
-- 密钥管理接口默认仅本机且免管理令牌（`adminRemoteAccess:true` 放开远程后仍需管理令牌）。
+- 密钥管理接口对所有请求（含回环）强制校验管理令牌（比对数据目录 `admin-token` 文件值，对齐 dsh 安全模型；令牌错误 401 `ADMIN_UNAUTHORIZED`、失败累计限流 429 `RATE_LIMITED`）。

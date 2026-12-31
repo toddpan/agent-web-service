@@ -1,5 +1,14 @@
 # Changelog
 
+## 未发布（文档、技能与管理面安全修正）
+
+- **管理面安全收紧（pi / zcode，对齐 dsh 安全模型）**：`/api-keys*`、`/settings/api-keys`、`/model-config/*`、`/onenat-relay/*` 等管理接口由「回环免令牌」改为**对所有请求（含回环）强制校验 `X-Admin-Token`**（一律比对数据目录 `admin-token` 文件值，48 hex 惰性生成；令牌错误 401 `ADMIN_UNAUTHORIZED`，失败累计限流 429 `RATE_LIMITED`）——回环限制是必要非充分防线（本机其他用户/进程、SSRF 类链条、反代穿透都可触达回环）。Hub 回环调用引擎管理接口（`lib/hub.mjs`）改为自动携带引擎 admin-token，首次被拒后惰性重读令牌文件重试一次；`setup` 完成输出新增首个托管 API Key 的位置/取值/带 Key 调用示例（`lib/hub-cli.mjs`，含单测）。本机直连管理页/管理接口的脚本若未携带令牌将从成功变为 401，属预期收紧。
+- **技能文档对齐统一 Hub 部署**：`pi-web-service` / `codex-web-service` / `antigravity-web-service` 三份 `skills/*/SKILL.md` 重写——后台服务改查统一 Hub（macOS `com.agent-web-service.hub` / Linux `agent-web-service.service`，旧版单引擎 label 注记为「仅旧版部署存在」）；KEY 提取命令改读各引擎数据目录 `api-keys.json` 的 `keys[]`（首个 `status:active` 的 `plaintext`），不再引用全新安装不存在的 `config.json` `apiKeys` 字段；脚本引用改为插件根绝对路径并说明 `scripts/install-skill.sh` 一键安装技能。`zcode-web-service` SKILL.md 同步管理令牌新语义（含回环强制校验）。
+- **新增 `scripts/install-skill.sh`**（pi / codex / antigravity 三包，镜像 dsh-web-service 同名脚本）：自定位插件根目录、本地优先安装 SKILL.md、缺失时从 GitHub raw 拉取，支持 `--dir` 指定技能目录与 `--uninstall` 卸载。
+- **README（中/英）首次 Key 指引**：快速上手补「取首个可用 API Key → healthz → 带 Bearer 发起首次调用」完整命令链，并说明 Key 明文位置与「全新安装无 config.json」；新增「部署形态与安全边界（统一 Hub）」小节：单一后台服务、config.json 懒创建、管理面安全模型（跨源 403 / 管理令牌一律比对数据目录 admin-token 文件值 / pi·zcode 含回环强制校验、其余引擎回环免令牌 / 远程需 adminRemoteAccess + X-Admin-Token + 限流；pi 引擎管理面仅本机；Hub 管理 API 仅回环）。
+- **版本与契约口径统一**：README 家族表 `pi-web-service` 版本 0.4.0 → **0.4.1**（与伞包 package.json 依赖一致）；「113 项」与 pi 包 README 测试项数补口径换算说明（113 = 家族统一契约检查项数；插件 `node --test` 全量项数 = 113 契约 + 自有单测，随管理令牌用例新增刷新为 177）。
+- 各引擎数据目录 `config.json` 为懒创建文件（服务启动只读不写，首次改配置才生成），文档明示不得据其取 Key。
+
 ## 0.4.8 — 2026-12-27
 
 - **新增第七个引擎插件 `antigravity-web-service@0.1.0`**（家族首个 monorepo 直建包）：把 Google **Antigravity CLI**（`agy`，stream-json 无头协议）开放成与 dsh-web-service 同一契约的 HTTP + SSE 接口（默认端口 **3085**，契约套件 **113/113**）。引擎为每会话一个 `agy --input-format stream-json` 长驻进程：多轮复用、空闲回收、崩溃后 `--conversation` 复活、SIGINT 取消；默认 `skipPermissions: true` 无人值守（`config.json` 可关）。能力退化面如实降级（systemPrompt `applied:false`、goal/plan 501、提问桥恒空）。

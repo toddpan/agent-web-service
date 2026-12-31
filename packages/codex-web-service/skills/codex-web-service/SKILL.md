@@ -5,13 +5,25 @@ description: 把本机 OpenAI Codex CLI 封装成 HTTP + SSE REST 服务（codex
 
 # codex-web-service 服务操作
 
-本机常驻服务（launchd，`com.codex.webservice`），默认 `http://127.0.0.1:3083/api/v1`，把 `codex app-server`（v2 JSON-RPC）开放成 REST + SSE。接口形状与 dsh-web-service 家族一致：成功 `{ok:true, data, timestamp}`，失败 `{ok:false, error, code?, timestamp}`。
+本机常驻服务，默认 `http://127.0.0.1:3083/api/v1`，把 `codex app-server`（v2 JSON-RPC）开放成 REST + SSE。接口形状与 dsh-web-service 家族一致：成功 `{ok:true, data, timestamp}`，失败 `{ok:false, error, code?, timestamp}`。
+
+## 部署形态（统一 Hub）
+
+- 统一后台服务（伞包 `agent-web-service`，setup 注册）：macOS launchd `com.agent-web-service.hub`；Linux systemd `agent-web-service.service`；无 systemd 环境回落 nohup。Hub 以子进程方式启动每个启用的引擎（含 codex，默认 `127.0.0.1:3083`），随 Hub 常驻、崩溃自动拉起。
+- 单引擎 launchd label `com.codex.webservice` **仅在旧版单引擎部署下存在**；`agent-web-service setup` 一键安装后不存在该独立服务，排障一律先查 Hub。
+- 数据目录：`~/.codex/codex-web-service/`（`api-keys.json`、`admin-token`、`logs/`；`config.json` 为**懒创建**——服务启动只读取不写入，首次写配置/改端口时才生成，全新安装不存在）。
 
 ## 连接
 
-- 服务地址：`http://127.0.0.1:3083/api/v1`（配置 `~/.codex/codex-web-service/config.json` 的 `port`/`bind`）
-- 鉴权：请求头 `Authorization: Bearer <key>` 或 `X-API-Key`。Key 在 `~/.codex/codex-web-service/config.json` 的 `apiKeys`（`cws_` 前缀），或经设置页管理
-- 本机访问管理面（`/api-keys*`、`/model-config/*`、`/onenat-relay/*`）免令牌；远程需 `adminRemoteAccess:true` + `X-Admin-Token`（令牌 `~/.codex/codex-web-service/admin-token`）
+- 服务地址：`http://127.0.0.1:3083/api/v1`（配置 `~/.codex/codex-web-service/config.json` 的 `port`/`bind`；该文件懒创建，全新安装不存在）
+- 鉴权：请求头 `Authorization: Bearer <key>` 或 `X-API-Key`。Key 明文在 `~/.codex/codex-web-service/api-keys.json` 的 `keys[]`（`cws_` 前缀，取首个 `status:active` 的 `plaintext`），或经设置页管理。**不要读 `config.json` 的 `apiKeys` 字段**（全新安装无此文件，照读直接 FileNotFoundError）。
+- KEY 提取（可直接执行）：
+
+```bash
+KEY=$(python3 -c "import json,os; ks=[k for k in json.load(open(os.path.expanduser('~/.codex/codex-web-service/api-keys.json')))['keys'] if k.get('status')=='active' and k.get('plaintext')]; print(ks[0]['plaintext'] if ks else '')")
+```
+
+- 管理面（`/api-keys*`、`/model-config/*`、`/onenat-relay/*`）：回环请求免管理令牌；跨源一律 403（`FORBIDDEN_ORIGIN`）；远程需 `adminRemoteAccess:true` + `X-Admin-Token`（令牌 `~/.codex/codex-web-service/admin-token`），令牌错误 401（`ADMIN_UNAUTHORIZED`）、失败累计限流 429（`RATE_LIMITED`）。
 - 文档：`GET /openapi.json`、Swagger `GET /docs/reference`；健康探针 `GET /healthz`
 
 ## 核心操作
@@ -62,4 +74,4 @@ Codex 运行时征询（工具提问/命令审批/文件审批/权限审批）�
 - 权限预设（`mode`/`permission`）：`read-only`/`workspace-write`/`danger-full-access` 直映 codex sandbox；`plan`=read-only 沙箱组合；`yolo`/`bypassPermissions`=全开放（慎用远程）
 - 流式接口是停滞看门狗语义：持续有事件不会超时；完全无事件超过 `turnStallTimeoutMs`（默认 180s）才收口
 - OpenAI 兼容：`POST /chat/completions`（`stream:true` 走 SSE data 帧）；`model` 传 `provider/model` 可临时切模型
-- 服务管理：`launchctl kickstart -k gui/$(id -u)/com.codex.webservice` 重启；日志 `~/.codex/codex-web-service/logs/service.log`
+- 服务管理：macOS 重启统一 Hub `launchctl kickstart -k gui/$(id -u)/com.agent-web-service.hub`（连带重启引擎；单引擎 label `com.codex.webservice` 仅旧版单引擎部署存在）；Linux `systemctl --user restart agent-web-service.service`。日志 `~/.codex/codex-web-service/logs/service.log`，Hub 日志 `~/.agent-web-service/logs/hub.err.log`

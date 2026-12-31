@@ -104,7 +104,9 @@ test('deps.onenatFactory 注入缝：工厂产物被用作 relay', async () => {
   try {
     assert.equal(app.ctx.onenatRelay, fake, 'onenatFactory 产物应成为 ctx.onenatRelay')
     const { port } = await app.listen({ port: 0 })
-    const res = await fetch(`http://127.0.0.1:${port}/api/v1/onenat-relay`)
+    // 管理令牌对所有管理请求（含回环）强制校验（对齐 dsh）：测试请求携带真实令牌
+    const token = app.keyStore.ensureAdminToken()
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/onenat-relay`, { headers: { 'x-admin-token': token } })
     const body = await res.json()
     assert.equal(res.status, 200)
     assert.equal(body.data.serverUrl, 'https://factory.example')
@@ -125,7 +127,8 @@ test('生产路径（无 deps 注入）构造真实 OnenatRelay，未绑定时 G
   try {
     assert.ok(app.ctx.onenatRelay instanceof OnenatRelay, '无 deps 时应构造真实 OnenatRelay')
     const { port } = await app.listen({ port: 0 })
-    const res = await fetch(`http://127.0.0.1:${port}/api/v1/onenat-relay`)
+    const token = app.keyStore.ensureAdminToken()
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/onenat-relay`, { headers: { 'x-admin-token': token } })
     const body = await res.json()
     assert.equal(res.status, 200)
     assert.equal(body.data.bound, false, '未绑定应回 bound:false（而非 503）')

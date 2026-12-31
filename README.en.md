@@ -64,20 +64,26 @@ curl -fsSL https://raw.githubusercontent.com/toddpan/agent-web-service/main/scri
 
 ## 1. Use Local Web Service APIs Directly (No `oneNat` Needed)
 
-Right after installation, every detected agent CLI is exposed on its local port:
+Right after installation, every detected agent CLI is exposed on its local port. The data plane enforces authentication by default, so **grab an API key before your first call** (key plaintext lives in each engine's data directory `api-keys.json`; take the first entry with `status:active`. A fresh install has **no `config.json`** — do not read its `apiKeys` field):
 
 ```bash
 # 1. Inspect local API URLs and status for all engines
 agent-web-service status
 
-# 2. Health check (example: Claude Code on default port 3082)
+# 2. Grab the first usable API key (example: Claude Code; swap the directory for other engines)
+KEY=($(python3 -c "import json,os; ks=[k for k in json.load(open(os.path.expanduser('~/.claude/claude-code-web-service/api-keys.json')))['keys'] if k.get('status')=='active' and k.get('plaintext')]; print(ks[0]['plaintext'] if ks else '')"))
+
+# 3. Health check (example: Claude Code on default port 3082)
 curl http://127.0.0.1:3082/api/v1/healthz
 
-# 3. Call the OpenAI-compatible chat endpoint directly
+# 4. Call the OpenAI-compatible chat endpoint with the key (streaming SSE or not)
 curl -X POST http://127.0.0.1:3082/api/v1/chat/completions \
+  -H "Authorization: Bearer $KEY" \
   -H "Content-Type: application/json" \
   -d '{"messages":[{"role":"user","content":"Hello, summarize this directory"}]}'
 ```
+
+> No key yet, or want to create/rotate one? Open the engine's **API key settings page** (`http://127.0.0.1:<port>/api/v1/settings/api-keys`, loopback only) to create and copy one in a click; key file locations are also listed there and in `agent-web-service status` output.
 
 - **Interactive API Docs**: `http://127.0.0.1:<port>/api/v1/docs` (full 101-route contract + `/api/v1/openapi.json`)
 - **API Key Settings**: `http://127.0.0.1:<port>/api/v1/settings/api-keys`
@@ -92,6 +98,12 @@ agent-web-service enable codex      # Enable an engine's Web Service
 agent-web-service disable zcode     # Disable an engine's Web Service
 agent-web-service start --engine pi # Run a single engine in the foreground
 ```
+
+### Deployment shape & security boundary (unified Hub)
+
+- `agent-web-service setup` registers exactly **one** background service: macOS launchd `com.agent-web-service.hub`, Linux systemd `agent-web-service.service` (falls back to a nohup process when no user/system systemd is available). The per-engine launchd labels from older docs (e.g. `com.pi.webservice`, `com.codex.webservice`, `com.antigravity.webservice`) **exist only in legacy single-engine deployments**; under the Hub they are absent by design — troubleshoot the Hub first.
+- Each engine's `config.json` under its data directory (e.g. `~/.pi/pi-web-service/`) is **lazily created**: the service only reads it at startup and writes it on the first config change (port/remote toggles etc.), so **a fresh install has no such file** — never treat it as guaranteed to exist (in particular, do not read its `apiKeys` field for keys; key plaintext lives in `api-keys.json`).
+- Admin-plane security model (per-engine `/api-keys*`, `/settings/api-keys`, `/model-config/*`, `/onenat-relay/*`): **cross-origin requests are always 403**; the admin token is always verified against the `admin-token` file (48-hex, lazily created) in each engine's data directory — wrong token → 401 (`ADMIN_UNAUTHORIZED`), repeated failures → 429 (`RATE_LIMITED`). **For the `pi` and `zcode` engines the admin token is enforced on every request, loopback included** (aligned with the `dsh` security model: the loopback restriction is necessary but not sufficient — other local users/processes, SSRF chains, or reverse-proxy pass-through can still reach loopback); the other engines exempt loopback requests from the token and require `adminRemoteAccess:true` + `X-Admin-Token` for non-loopback access. The `pi` engine is stricter still: its admin plane is **loopback-only** (`adminRemoteAccess` is always ignored, non-loopback → 403). The Hub's own admin API (`127.0.0.1:3079`) is likewise loopback-only.
 
 ---
 
@@ -127,13 +139,14 @@ One machine (1 background Hub + 1 oneNat tunnel)
 | --- | --- | --- | --- | --- | --- |
 | `claude-code` | **Claude Code** | `http://127.0.0.1:3082/api/v1` | `~/.claude/claude-code-web-service` | `claude-code-web-service` (`0.3.0`) | Wraps `claude` CLI; native session rename, writable default model, USD cost stats |
 | `codex` | **Codex** | `http://127.0.0.1:3083/api/v1` | `~/.codex/codex-web-service` | `codex-web-service` (`0.1.0`) | Wraps OpenAI `codex app-server` CLI |
-| `pi` | **PI** | `http://127.0.0.1:3091/api/v1` | `~/.pi/pi-web-service` | `pi-web-service` (`0.4.0`) | Wraps `pi --mode rpc`; native session `systemPrompt` |
+| `pi` | **PI** | `http://127.0.0.1:3091/api/v1` | `~/.pi/pi-web-service` | `pi-web-service` (`0.4.1`) | Wraps `pi --mode rpc`; native session `systemPrompt` |
 | `antigravity` | **Antigravity** | `http://127.0.0.1:3085/api/v1` | `~/.antigravity/antigravity-web-service` | `antigravity-web-service` (`0.1.0`) | Wraps the Google **agy** CLI (stream-json headless multi-turn); auto-approves tool permissions by default (config `skipPermissions:false`) |
 | `opencode` | **OpenCode** | `http://127.0.0.1:3084/api/v1` | `~/.opencode/opencode-web-service` | `opencode-cli-web-service` (`0.1.0`) | Wraps `opencode serve` (HTTP + SSE); native compact, plan mode, and interrupt |
 | `zcode` | **ZCode** | `http://127.0.0.1:3081/api/v1` | `~/.zcode/zcode-web-service` | `zcode-web-service` (`0.4.0`) | Wraps ZCode CLI / macOS App; native goal / plan / compact |
 | `dsh` | **DSH** | Host-managed (`3080`) | Host-managed | `dsh-web-service` (`0.10.4`) | **Contract baseline plugin** (BSD-3-Clause); installed inside the DSH host (`packages/dsh-web-service/INSTALL.md`) |
 
-All CLI engines pass **14 suites / 113 contract checks** (`packages/web-service-contract`).
+All CLI engines pass the **14-suite / 113-check family contract suite** (`packages/web-service-contract`).
+> Counting note: **113** is the number of checks in the shared family contract suite (`packages/web-service-contract`, same table verified per plugin). Each engine plugin's `npm test` total = 113 contract checks + that plugin's own unit tests, so the two numbers measure different things (e.g. pi: `npm test` runs 177 = 113 family contract checks + the plugin's own unit tests; see the counting note in `packages/pi-web-service/README.md`).
 
 ---
 
@@ -142,7 +155,7 @@ All CLI engines pass **14 suites / 113 contract checks** (`packages/web-service-
 ```bash
 npm install            # Link workspaces (zero external runtime dependencies)
 npm test               # Run all tests across root & workspaces
-npm run test:contract  # Run 113 contract checks per CLI plugin
+npm run test:contract  # Run 113 family contract checks per CLI plugin (plugin npm test total = 113 contract + own unit tests)
 npm run sync           # Sync shared modules & contract snapshots into plugins
 npm run check          # Verify zero drift for shared modules & contract snapshots
 ```
