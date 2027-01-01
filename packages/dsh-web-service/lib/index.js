@@ -135,7 +135,7 @@ export async function apply(ctx, config) {
     registerModelConfigRoutes(ctx, router, config, keyStore);
     // Native settings CAS: observed-namespace preview/apply/rollback; fails closed on older hosts.
     registerNativeModelConfigRoutes(ctx, router, config, keyStore);
-    // Fixed-allowlist bridge to the WorkBuddy model node sidecar; fails closed when absent.
+    // Fixed-allowlist bridge to the local model node sidecar; fails closed when absent.
     registerModelNodeBridgeRoutes(ctx, router, config, keyStore);
     registerStreamingRoutes(ctx, router);
     registerFileRoutes(ctx, router, config);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.2 — 2027-01-01
+
+- **Plugin rename & neutral wording**: plugin display title is now "DSH Web Service & Relay Connection" (en + zh-CN); descriptions no longer reference the former host platform brand and instead describe the ONENAT relay tunnel and node pairing capabilities generically (remote orchestration platform / 控制面).
+- **Docs & comment cleanup**: removed user-facing platform-brand wording from `src/` code comments, the model-node bridge OpenAPI description (`src/openapi.ts`), `docs/node-onboarding.zh.md`, `docs/session-system-prompt.zh.md`, and `skills/dsh-web-service-update/SKILL.md`. No runtime protocol, environment variable, or on-disk filename changed.
+- **Backward compatibility kept**: `WORKBUDDY_MODEL_NODE_HOME`, `.workbuddy-model-node` home directory, `x-workbuddy-node-id` protocol header, and `node-connection/workbuddy-account.json` storage path remain unchanged so existing deployments keep working.
+
 ## 0.11.1 — 2027-01-01
 
 - **Fix: DSH 升级不再被插件管理器拦截**：移除 `peerDependencies` 中的 `@deepseek-ai/dsh-host-webserver` 与 `@deepseek-ai/dsh-tools` 逐版本枚举区间（Cordis 运行时由 DSH 宿主提供，无需在插件侧声明 DSH 包对等版本）。DSH 插件管理器的兼容性检查（`app-boot/plugin-compatibility.ts`）仅校验 `engines.dsh`（无则逐个校验 `@deepseek-ai/dsh` / `@deepseek-ai/dsh-*` peer，`semver.satisfies(runtime, range, { includePrerelease: true })`），其余 peer 一律跳过——移除后对任意 DSH 版本（0.3.5 / 0.4.0-rc.2 / 0.4.0 / 0.5.0-rc.1 / 1.0.0 实测矩阵全 PASS）永不再触发「新版本需要更新 DSH」。保留 `@deepseek-ai/cordis` / `@deepseek-ai/schemastery` peer（不参与该检查）。

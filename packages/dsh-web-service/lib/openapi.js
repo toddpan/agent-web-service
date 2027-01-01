@@ -661,7 +661,7 @@ export function generateOpenApiSpec(prefix) {
                 },
             },
             '/model-node': {
-                description: 'WorkBuddy 模型节点代理桥：仅四条固定管理操作，需独立 Admin Token。凭据只读本机私有 bridge.json，请求不能携带 URL/端口/路径/方法；未安装节点代理时返回 503 MODEL_NODE_NOT_INSTALLED。写入为节点配置级（configuration-only），不声称推理已激活。',
+                description: '模型节点代理桥：仅四条固定管理操作，需独立 Admin Token。凭据只读本机私有 bridge.json，请求不能携带 URL/端口/路径/方法；未安装节点代理时返回 503 MODEL_NODE_NOT_INSTALLED。写入为节点配置级（configuration-only），不声称推理已激活。',
             },
             '/model-config/node/inspect': {
                 get: {
