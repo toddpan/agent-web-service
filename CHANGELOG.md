@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 追补（2027-01-01）— dsh-web-service 0.11.1 兼容 DSH 0.4+
+
+- **`dsh-web-service@0.11.1`**：移除 `peerDependencies` 中 `@deepseek-ai/dsh-host-webserver` / `@deepseek-ai/dsh-tools` 的逐版本枚举区间，彻底解决每次 DSH 升级（如 0.4.0-rc.2）被 DSH 插件管理器拦截「新版本需要更新 DSH」的问题（DSH 兼容性检查仅看 `engines.dsh` 或 `@deepseek-ai/dsh*` peer，见 `deepseek-harness/packages/boot/app-boot/src/plugin-compatibility.ts`；semver 实测矩阵 0.3.5 / 0.4.0-rc.2 / 0.4.0 / 0.5.0-rc.1 / 1.0.0 全 PASS）。伞包成员其余版本不变。
+
 ## 0.5.0 — 2027-01-01（fs v2 + batch upload + 管理面安全）
 
 - **POST /fs/batch upload 同步进 CrewMate MCP 工具定义与 SKILL（task-13）**：`workbuddy_file_manage`（crewmate_file_manage）的 `operations` 批量元素新增 `op:"upload"`（契约 0.11.0 batch upload 对齐节点侧实现）——`tool-contracts.ts` 元素 schema 放行 `path`（必填绝对路径）/ `content` / `contentBase64`（二选一）/ `overwrite` / `createDirs` / 条内 `dryRun`，分支校验补 content 二选一与体积预检（单条解码后 ≤1MiB、单批总量 ≤10MiB，与节点侧 PAYLOAD_TOO_LARGE 阈值一致）；`tool-ops.ts` batch 逐条路径授权判界支持 upload 对 `op.path` 判界（`createDirs` 时父目录按递归授权）并透传至直连节点 `/api/v1/fs/batch`；`workbuddy-mcp` SKILL.md 与 `onenat-workbuddy` files-resources.md 同步 `batch upload` 用法说明；`tool-contracts` / `tool-ops` 单测补 batch upload 正反例（path 必填、content/contentBase64 二选一、单条/总量超限、未知 op 拒绝、透传载荷形状）；`wbmcp.sh schema workbuddy_file_manage` 本地自检确认 upload 元素随 tools/list 暴露。
