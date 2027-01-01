@@ -37,6 +37,8 @@ const fsParams = {
   download: [
     { name: 'path', in: 'query', required: true, schema: { type: 'string' }, description: '文件的绝对路径' },
     { name: 'inline', in: 'query', required: false, schema: { type: 'string', enum: ['0', '1'] }, description: '1 = 内联预览（不触发下载）' },
+    { name: 'offset', in: 'query', required: false, schema: { type: 'integer', minimum: 0 }, description: '起始字节（与 length 搭配做区间读）' },
+    { name: 'length', in: 'query', required: false, schema: { type: 'integer', minimum: 1 }, description: '区间字节数；缺省读到文件尾' },
   ],
   upload: [
     { name: 'path', in: 'query', required: true, schema: { type: 'string' }, description: '目标目录绝对路径（必须已存在）' },
@@ -48,6 +50,155 @@ const fsParams = {
 }
 
 const multipartBody = { content: { 'multipart/form-data': { schema: { type: 'object' } }, 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } } }
+
+/** 文件操作 v2 契约扩展端点声明（fs-ops，0.11.0；与 dsh openapi.ts 语义一致，整族声明） */
+const fsV2Paths = [
+  {
+    '/fs/move': {
+      post: {
+        tags: ['fs'], summary: '移动文件或目录（原子 rename，含跨目录移动/重命名）', security: bearer,
+        description: 'from → to 原子移动。to 已存在且是目录时自动追加 from 的 basename；否则 to 即最终路径（返回 data.path）。默认目标已存在返回 409，overwrite:true 覆盖。支持 dryRun:true 预览与 Idempotency-Key 头幂等重试。',
+        requestBody: body(obj({ from: { type: 'string', description: '源绝对路径' }, to: { type: 'string', description: '目标绝对路径（目录则追加 basename）' }, overwrite: { type: 'boolean' }, dryRun: { type: 'boolean' } }, ['from', 'to'])),
+        responses: { 200: ok('移动成功或 dryRun 预览（data: {from, path, moved?, dryRun?}）'), 400: err('BAD_REQUEST'), 403: err('FORBIDDEN'), 404: err('NOT_FOUND'), 409: err('ALREADY_EXISTS'), 500: err('MOVE_FAILED') },
+      },
+    },
+  },
+  {
+    '/fs/copy': {
+      post: {
+        tags: ['fs'], summary: '拷贝文件或目录（递归）', security: bearer,
+        description: '语义同 /fs/move（to 为目录时追加 basename、overwrite、dryRun、Idempotency-Key），目录递归拷贝。',
+        requestBody: body(obj({ from: { type: 'string' }, to: { type: 'string' }, overwrite: { type: 'boolean' }, dryRun: { type: 'boolean' } }, ['from', 'to'])),
+        responses: { 200: ok('拷贝成功或 dryRun 预览（data: {from, path, size?, dryRun?}）'), 400: err('BAD_REQUEST'), 404: err('NOT_FOUND'), 409: err('ALREADY_EXISTS'), 500: err('COPY_FAILED') },
+      },
+    },
+  },
+  {
+    '/fs/rename': {
+      post: {
+        tags: ['fs'], summary: '同目录重命名', security: bearer,
+        description: '把 path 指向的文件/目录改名为 name（不含路径分隔符）。同名条目 409；支持 dryRun 与 Idempotency-Key。',
+        requestBody: body(obj({ path: { type: 'string' }, name: { type: 'string' }, dryRun: { type: 'boolean' } }, ['path', 'name'])),
+        responses: { 200: ok('data: {from, path, renamed}'), 400: err('BAD_REQUEST'), 403: err('FORBIDDEN'), 404: err('NOT_FOUND'), 409: err('ALREADY_EXISTS'), 500: err('RENAME_FAILED') },
+      },
+    },
+  },
+  {
+    '/fs/stat': {
+      get: {
+        tags: ['fs'], summary: '单文件/目录元数据（含 sha256 与 ETag）', security: bearer,
+        description: '返回 size/mtime/ctime/atime/mode/type/symlink 目标；文件类型额外返回 sha256 与弱 ETag etag（格式 "hex"），可配合 /fs/write 的 ifMatch 条件写。',
+        parameters: [{ name: 'path', in: 'query', required: true, schema: { type: 'string' }, description: '目标绝对路径' }],
+        responses: { 200: ok('data: {path, name, type(dir|file|link), size?, mtime, ctime, atime, isSymlink, symlinkTarget?, mode, sha256?, etag?}'), 400: err('BAD_REQUEST'), 404: err('NOT_FOUND'), 500: err('STAT_FAILED') },
+      },
+    },
+  },
+  {
+    '/fs/tree': {
+      get: {
+        tags: ['fs'], summary: '递归列目录（depth/glob/type/since 过滤 + 游标分页）', security: bearer,
+        description: '按 path 字典序展开目录树。depth 限制层数（缺省不限）；glob 匹配文件名（* ? ** 通配，目录不过滤）；type ∈ dir/file/link；since 为 mtime epoch 毫秒下限。limit 缺省 1000（上限 10000），truncated=true 时用 nextCursor 续拉。',
+        parameters: [
+          { name: 'path', in: 'query', required: true, schema: { type: 'string' }, description: '目录绝对路径' },
+          { name: 'depth', in: 'query', required: false, schema: { type: 'integer', minimum: 0, maximum: 64 }, description: '递归深度上限；缺省不限' },
+          { name: 'glob', in: 'query', required: false, schema: { type: 'string' }, description: '文件名 glob（* ? **）' },
+          { name: 'type', in: 'query', required: false, schema: { type: 'string', enum: ['dir', 'file', 'link'] } },
+          { name: 'since', in: 'query', required: false, schema: { type: 'integer' }, description: 'mtime ≥ since（epoch ms）' },
+          { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 10000 }, description: '缺省 1000' },
+          { name: 'cursor', in: 'query', required: false, schema: { type: 'string' }, description: '上一页返回的 nextCursor（偏移量）' },
+        ],
+        responses: { 200: ok('data: {path, entries:[{path,name,type,size?,mtime,depth}], total, truncated, nextCursor?, limit}'), 400: err('BAD_REQUEST / DIRECTORY_UNREADABLE'), 500: err('TREE_FAILED') },
+      },
+    },
+  },
+  {
+    '/fs/edit': {
+      post: {
+        tags: ['fs'], summary: 'search+replace 局部修改文本文件', security: bearer,
+        description: '仅限合法 UTF-8 文本（415 NOT_TEXT_FILE 拒绝二进制）。search 为字面量（非正则）；all 缺省 true 替换全部，false 时出现多次返回 409 AMBIGUOUS_MATCH；0 次返回 409 SEARCH_NOT_FOUND。支持 dryRun 与 Idempotency-Key。',
+        requestBody: body(obj({ path: { type: 'string' }, search: { type: 'string' }, replace: { type: 'string' }, all: { type: 'boolean', description: '缺省 true' }, dryRun: { type: 'boolean' } }, ['path', 'search', 'replace'])),
+        responses: { 200: ok('data: {path, replacements, size, dryRun?}'), 400: err('BAD_REQUEST'), 404: err('NOT_FOUND'), 409: err('SEARCH_NOT_FOUND / AMBIGUOUS_MATCH'), 415: err('NOT_TEXT_FILE'), 500: err('EDIT_FAILED') },
+      },
+    },
+  },
+  {
+    '/fs/patch': {
+      post: {
+        tags: ['fs'], summary: '应用 unified diff 到文本文件', security: bearer,
+        description: 'diff 为标准 unified diff（@@ hunk 头 + 空格/-/+ 行）。逐 hunk 上下文字面量校验，任一不匹配返回 422 PATCH_CONTEXT_MISMATCH 且不落任何改动。支持 dryRun 与 Idempotency-Key。',
+        requestBody: body(obj({ path: { type: 'string' }, diff: { type: 'string' }, dryRun: { type: 'boolean' } }, ['path', 'diff'])),
+        responses: { 200: ok('data: {path, hunks, size, dryRun?}'), 400: err('BAD_REQUEST / PARSE_FAILED'), 404: err('NOT_FOUND'), 415: err('NOT_TEXT_FILE'), 422: err('PATCH_CONTEXT_MISMATCH'), 500: err('PATCH_FAILED') },
+      },
+    },
+  },
+  {
+    '/fs/append': {
+      post: {
+        tags: ['fs'], summary: '追加写文本（日志场景）', security: bearer,
+        description: '把 content 追加到 path 末尾（UTF-8）。createDirs:true 自动创建父目录（缺省要求父目录已存在）。支持 dryRun 与 Idempotency-Key。',
+        requestBody: body(obj({ path: { type: 'string' }, content: { type: 'string' }, createDirs: { type: 'boolean' }, dryRun: { type: 'boolean' } }, ['path', 'content'])),
+        responses: { 200: ok('data: {path, size, appended, dryRun?}'), 400: err('BAD_REQUEST'), 403: err('FORBIDDEN'), 500: err('APPEND_FAILED') },
+      },
+    },
+  },
+  {
+    '/fs/write': {
+      post: {
+        tags: ['fs'], summary: '条件整文件写（If-Match ETag 防并发覆盖）', security: bearer,
+        description: '把 content 整体写入 path。传 ifMatch（/fs/stat 返回的 etag）时做乐观并发控制：当前 ETag 不匹配返回 412 PRECONDITION_FAILED；目标不存在同样 412。createDirs:true 自动创建父目录。支持 Idempotency-Key。',
+        requestBody: body(obj({ path: { type: 'string' }, content: { type: 'string' }, ifMatch: { type: 'string', description: '期望的当前 ETag（"hex"）' }, createDirs: { type: 'boolean' } }, ['path', 'content'])),
+        responses: { 200: ok('data: {path, size, sha256, etag}'), 400: err('BAD_REQUEST'), 403: err('FORBIDDEN'), 412: err('PRECONDITION_FAILED'), 500: err('WRITE_FAILED') },
+      },
+    },
+  },
+  {
+    '/fs/batch': {
+      post: {
+        tags: ['fs'], summary: '批量 move/copy/delete/upload（逐条结构化结果）', security: bearer,
+        description: 'operations 数组（≤100 条）：{op:"move"|"copy", from, to, overwrite?} / {op:"delete", path}。逐条独立执行并返回 results[{index, op, ok, ...}]，单条失败不影响其余；顶层返回 total/succeeded/failed。body 级 dryRun 使全部条目只做预览。支持 Idempotency-Key。',
+        requestBody: body(obj({ operations: { type: 'array', maxItems: 100, items: { type: 'object', description: 'move/copy: {op,from,to,overwrite?}；delete: {op,path}；upload: {op,path,content?/contentBase64?,overwrite?,createDirs?,dryRun?}（upload 单条 ≤1MiB、单批总和 ≤10MiB）', properties: { op: { type: 'string', enum: ['move', 'copy', 'delete', 'upload'] }, from: { type: 'string' }, to: { type: 'string' }, path: { type: 'string' }, content: { type: 'string', description: 'upload 文本内容（与 contentBase64 二选一）' }, contentBase64: { type: 'string', description: 'upload Base64 内容（与 content 二选一）' }, overwrite: { type: 'boolean' }, createDirs: { type: 'boolean' }, dryRun: { type: 'boolean' } } } }, dryRun: { type: 'boolean' } }, ['operations'])),
+        responses: { 200: ok('data: {total, succeeded, failed, results[]}'), 400: err('BAD_REQUEST'), 500: err('INTERNAL_ERROR') },
+      },
+    },
+  },
+  {
+    '/fs/archive': {
+      post: {
+        tags: ['fs'], summary: '服务端打包目录为 zip / tar.gz', security: bearer,
+        description: '把 path 目录打包为归档文件写入其父目录（跳过符号链接），返回归档绝对路径与大小；用 GET /fs/download?path=<归档路径> 获取字节流。format ∈ zip（stored）/ tar.gz（ustar+gzip）。name 缺省自动生成；同名归档 409。支持 Idempotency-Key。',
+        requestBody: body(obj({ path: { type: 'string', description: '要打包的目录绝对路径' }, format: { type: 'string', enum: ['zip', 'tar.gz'], description: '缺省 zip' }, name: { type: 'string' } }, ['path'])),
+        responses: { 200: ok('data: {path, name, format, size, entries}'), 400: err('BAD_REQUEST'), 403: err('FORBIDDEN'), 409: err('ALREADY_EXISTS'), 500: err('ARCHIVE_FAILED') },
+      },
+    },
+  },
+  {
+    '/fs/head': {
+      get: {
+        tags: ['fs'], summary: '读文件前 N 字节（二进制安全）', security: bearer,
+        description: '返回 200 octet-stream；X-Range-Start / X-Range-End / X-Total-Size 头标注区间。bytes 缺省 8192，上限 8MiB。',
+        parameters: [
+          { name: 'path', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'bytes', in: 'query', required: false, schema: { type: 'integer', minimum: 1 }, description: '缺省 8192' },
+        ],
+        responses: { 200: file('文件前 N 字节'), 400: err('BAD_REQUEST'), 404: err('NOT_FOUND') },
+      },
+    },
+  },
+  {
+    '/fs/tail': {
+      get: {
+        tags: ['fs'], summary: '读文件后 N 字节（二进制安全）', security: bearer,
+        description: '语义同 /fs/head，返回文件末尾 N 字节。',
+        parameters: [
+          { name: 'path', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'bytes', in: 'query', required: false, schema: { type: 'integer', minimum: 1 }, description: '缺省 8192' },
+        ],
+        responses: { 200: file('文件后 N 字节'), 400: err('BAD_REQUEST'), 404: err('NOT_FOUND') },
+      },
+    },
+  },
+].reduce((acc, entry) => Object.assign(acc, entry), {})
+
 
 export function buildOpenApiSpec(cfg, version) {
   const idParam = { name: 'id', in: 'path', required: true, schema: { type: 'string' }, description: '会话 ID（antigravity session id，ses_ 前缀）或工作区路径' }
@@ -176,10 +327,20 @@ export function buildOpenApiSpec(cfg, version) {
     '/settings/{namespace}': { patch: { tags: ['models'], summary: '更新设置（namespace=web-service）', security: bearer, parameters: [{ name: 'namespace', in: 'path', required: true, schema: { type: 'string' } }], requestBody: body(obj()), responses: { 200: ok() } } },
 
     '/fs/list': { get: { tags: ['fs'], summary: '目录列表（?path=&all=1）', security: bearer, parameters: fsParams.list, responses: { 200: ok(), 400: err('not a fully qualified path') } } },
-    '/fs/download': { get: { tags: ['fs'], summary: '下载/内联预览绝对路径文件（?path=&inline=1）', security: bearer, parameters: fsParams.download, responses: { 200: file(), 400: err('bad path'), 404: err('not found') } } },
+    '/fs/download': {
+      get: {
+        tags: ['fs'], summary: '下载/内联预览绝对路径文件（?path=&inline=1，支持字节区间读）', security: bearer, parameters: fsParams.download,
+        description:
+          '按绝对路径返回文件字节流。inline=1 时 Content-Disposition 为 inline；缺省为 attachment 触发下载。路径是目录时返回 400。\n' +
+          '支持字节区间读：?offset=&length=（200）或 Range: bytes=a-b / bytes=a- / bytes=-N 请求头（206 + Content-Range，' +
+          '区间越界返回 416 RANGE_NOT_SATISFIABLE），二进制安全。',
+        responses: { 200: file('文件字节流（Content-Type 按扩展名推断，缺省 application/octet-stream）'), 206: file('Range 区间读（附 Content-Range）'), 400: err('bad path'), 404: err('not found'), 416: err('RANGE_NOT_SATISFIABLE：区间越界') },
+      },
+    },
     '/fs/mkdir': { post: { tags: ['fs'], summary: '新建目录 {path,name}', security: bearer, requestBody: body(obj({ path: { type: 'string' }, name: { type: 'string' } }, ['path', 'name'])), responses: { 200: ok(), 400: err('bad path/name'), 409: err('ALREADY_EXISTS') } } },
     '/fs/remove': { delete: { tags: ['fs'], summary: '删除文件/目录（?path=）', security: bearer, parameters: fsParams.remove, responses: { 200: ok(), 400: err('bad path'), 403: err('FORBIDDEN（根目录）'), 404: err('not found') } } },
     '/fs/upload': { post: { tags: ['fs'], summary: '向目录上传文件（?path=，multipart 或原始流 ?filename=）', security: bearer, parameters: fsParams.upload, requestBody: multipartBody, responses: { 200: ok(), 400: err('目录不存在/缺 filename'), 413: err('PAYLOAD_TOO_LARGE') } } },
+    ...fsV2Paths,
 
     '/sessions/{id}/files': {
       get: { tags: ['files'], summary: '会话工作区目录列表（?path= 相对路径）', security: bearer, parameters: [idParam], responses: { 200: ok() } },

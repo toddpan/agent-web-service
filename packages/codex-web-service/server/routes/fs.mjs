@@ -88,7 +88,7 @@ export function registerFsRoutes(router, cfg) {
     }
   })
 
-  router.get('/fs/download', async (_req, res, _p, query) => {
+  router.get('/fs/download', async (req, res, _p, query) => {
     const raw = String(query.path || '').trim()
     if (!raw || !path.isAbsolute(raw)) return sendErr(res, 400, 'BAD_REQUEST', 'path 必须是绝对路径')
     const target = path.resolve(raw)
@@ -98,13 +98,43 @@ export function registerFsRoutes(router, cfg) {
       if (st.isDirectory()) return sendErr(res, 400, 'BAD_REQUEST', '该路径是目录，请使用 /fs/list 浏览')
       const name = path.basename(target)
       const inline = query.inline === '1' || query.inline === 'true'
-      res.statusCode = 200
+
+      // 字节区间读（fs-v2）：?offset=&length= 或 Range: bytes=a-b / bytes=a- / bytes=-N（206 + Content-Range）
+      const offsetQ = Number(query.offset)
+      const lengthQ = Number(query.length)
+      let start = Number.isFinite(offsetQ) && offsetQ >= 0 ? Math.floor(offsetQ) : 0
+      let length = Number.isFinite(lengthQ) && lengthQ > 0 ? Math.floor(lengthQ) : st.size - start
+      const rangeHeader = String(req.headers.range || '')
+      const rangeMatch = rangeHeader.match(/^bytes=(\d*)-(\d*)$/)
+      let partial = false
+      if (rangeMatch) {
+        const [, a, b] = rangeMatch
+        if (a === '' && b !== '') {
+          // 后缀形式：最后 N 字节
+          length = Math.min(Number(b), st.size)
+          start = st.size - length
+        } else {
+          start = Number(a)
+          length = (b !== '' ? Number(b) - start : st.size - start) + (b !== '' ? 1 : 0)
+        }
+        partial = true
+      }
+      if (start < 0 || start >= st.size || length <= 0) {
+        return sendErr(res, 416, 'RANGE_NOT_SATISFIABLE', `请求区间越界（文件大小 ${st.size}）`)
+      }
+      length = Math.min(length, st.size - start)
+
+      res.statusCode = partial ? 206 : 200
       res.setHeader('Content-Type', lookupMime(target))
-      res.setHeader('Content-Length', String(st.size))
+      res.setHeader('Content-Length', String(length))
       res.setHeader('X-Content-Type-Options', 'nosniff')
       const asciiFallback = name.replace(/[^\x20-\x7e]/g, '_') || 'download'
       res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(name)}`)
-      const stream = createReadStream(target)
+      if (partial) {
+        res.setHeader('Content-Range', `bytes ${start}-${start + length - 1}/${st.size}`)
+        res.setHeader('Accept-Ranges', 'bytes')
+      }
+      const stream = createReadStream(target, { start, end: start + length - 1 })
       stream.on('error', err => {
         if (!res.headersSent) sendJson(res, 500, { ok: false, error: `读取文件失败: ${err?.message || err}` })
         else res.destroy()

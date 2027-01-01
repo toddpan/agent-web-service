@@ -28,7 +28,7 @@
 | sessions | `GET/POST /sessions` · `GET/PUT/DELETE /sessions/:id` · `GET /sessions/:id/history` · `GET /sessions/:id/stats` · `GET /sessions/:id/todos` · `GET /sessions/:id/skills` · `GET/PUT /sessions/:id/permission` · `GET/POST/PUT /sessions/:id/goal`（长期目标）· `GET/PUT /sessions/:id/plan`（计划模式）· `POST /sessions/:id/compact`（压缩历史）· `POST /sessions/:id/cancel` · `GET/PUT/DELETE /sessions/:id/app-registration`（登记到 APP 项目节点，附加） |
 | streaming | `POST /sessions/:id/prompt`（同步）· `POST /sessions/:id/prompt-stream`（SSE：connected/delta/reasoning/tool_call/usage/turn_end/done）· `GET /sessions/:id/events`（SSE 广播；附加 `?afterSeq=` 续传、`?live=false` JSON）· `POST /chat/completions`（OpenAI 兼容，stream 两态 + usage 缓存映射） |
 | models | `GET /models` · `GET/PUT /models/default`（PUT 返回 501，ZCode 全局默认归桌面端管）· `GET /providers` · `GET /presets`（恒空）· `GET /settings` · `PATCH /settings/:namespace`（仅 web-service 子集） |
-| fs | `GET /fs/list` · `GET /fs/download` · `POST /fs/mkdir` · `DELETE /fs/remove` · `POST /fs/upload`（multipart 或原始流） |
+| fs | `GET /fs/list` · `GET /fs/download`（支持 `?offset=&length=` 与 Range 头字节区间读）· `POST /fs/mkdir` · `DELETE /fs/remove` · `POST /fs/upload`（multipart 或原始流）· 文件操作 v2：`POST /fs/move` · `POST /fs/copy` · `POST /fs/rename` · `GET /fs/stat` · `GET /fs/tree` · `POST /fs/edit` · `POST /fs/patch` · `POST /fs/append` · `POST /fs/write`（If-Match ETag）· `POST /fs/batch` · `POST /fs/archive` · `GET /fs/head` · `GET /fs/tail`（写操作支持 Idempotency-Key 幂等与 dryRun） |
 | files | `GET/POST /sessions/:id/files` · `GET /sessions/:id/files/download` · `POST /sessions/:id/files/resumable` + `GET/PUT/DELETE .../resumable/:uploadId` + `POST .../complete`（分片断点续传，落盘会话工作区） |
 | skills | `GET/POST /skills` · `GET /skills/:name` · `GET /skills/:name/body` · `GET /skills/:name/archive`（.tgz）· `PUT/DELETE /skills/:name`（根：user=~/.zcode/skills / agents / project / custom；兼容 root=user-dsh 别名） |
 | questions | `GET /sessions/:id/questions` · `POST /sessions/:id/answers`（ask_user/授权/plan 审批答复桥；附加 `GET /questions` 全局视角） |
@@ -40,7 +40,7 @@
 
 ## 接口对齐 dsh-web-service 0.10.4
 
-本包接口由 [`agent-web-service`](https://github.com/toddpan/agent-web-service) 的 `web-service-contract` 一致性套件保证（113 项检查，`node test/contract/run.mjs --target .`，退出码 0 = 全绿；后续开发在合并项目 `toddpan/agent-web-service` 进行）。0.4.0 起与基准的对应关系：
+本包接口由 [`agent-web-service`](https://github.com/toddpan/agent-web-service) 的 `web-service-contract` 一致性套件保证（126 项检查，`node test/contract/run.mjs --target .`，退出码 0 = 全绿；后续开发在合并项目 `toddpan/agent-web-service` 进行）。0.4.0 起与基准的对应关系：
 
 - **会话级 systemPrompt**（`GET/PUT /sessions/:id/system-prompt`，`POST /sessions` 的 `systemPrompt`/`appendSystemPrompt` 别名）：文本按会话落盘 `<dataDir>/session-system-prompts.json`（上限 `cfg.maxSystemPromptLength`，默认 65536）。**ZCode 协议（0.18.4）没有会话级 system prompt 注入面**（`session/create`/`session/resume` 参数为 strict schema；无 `session/setRuntimePreferences`；无 CLI 追加标志；`config.systemPrompt` 仅来自 agent profile 文件，供子代理使用），因此 `supported:false`——存储与 REST 面照常工作，创建会话时 `applied:false` + reason，PUT 更新恒 `applied:true`（下一次模型步语义），不谎报原生生效。
 - **teamMode**：ZCode 无团队协作会话开关，全部路由按契约回 `{supported:false, …}`（PUT 带 `reason:'host-not-supported'`），`GET /models` 回 `teamModeSupported:false`。

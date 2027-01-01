@@ -10,6 +10,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 0.1.0（2026-12-16） | 0.4.0 | 0.3.0 | 0.1.0 | — | — | 0.10.4 | 0.1.1 | 首个合并项目版本 |
 | 0.4.8（2026-12-27） | 0.4.0 | 0.3.0 | 0.1.0 | 0.1.0 | 0.1.0 | 0.10.4 | 0.1.1 | 新增 `antigravity-web-service`（agy stream-json 引擎，monorepo 直建） |
+| 0.5.0（2027-01-01） | 0.5.0 | 0.4.0 | 0.2.0 | 0.1.1 | 0.1.1 | 0.11.0 | 0.1.1 | fs v2 文件操作接口 + batch upload（`/fs/batch` upload 操作、`/fs/edit|patch|move|copy|rename|stat|tree|archive|head|tail` 等 v2 端点，契约 126 项）；pi/zcode 管理面强制 admin-token（含回环）；CrewMate MCP/SKILL 同步 |
 
 规则：
 

@@ -53,7 +53,7 @@ agent CLI（zcode app-server / claude -p / codex …，由各宿主提供）
 - SSE 流式（`prompt-stream`、`/v1/chat/completions` 的 `stream:true`）走同一条路由 →
   引擎事件流，事件形状对齐 dsh 基准（契约 3.x / 4.x）。
 - 测试路径：路由层不依赖真实 CLI——`test/harness.mjs` 注入 `FakeEngine`（契约 4.2/4.3），
-  随机端口 + 临时数据目录，契约 113 项检查因此可以离线跑。
+  随机端口 + 临时数据目录，契约 126 项检查因此可以离线跑。
 
 共享模块与契约的位置：
 
@@ -108,7 +108,7 @@ packages/web-service-contract   ──sync-contract.mjs─▶ <插件>/test/cont
 - `contract/openapi-responses.json`：**98 个操作**在 `GET /openapi.json` 里必须声明的
   响应码集合（逐条相等）；`meta.hostSpecific`（6 条）显式声明允许宿主差异的操作
   （如 `PUT /models/default`、app-registration、goal 写面）。
-- `suites/*.check.mjs`：**14 个 suite / 113 项检查**，形状契约的逐条断言；同一份代码
+- `suites/*.check.mjs`：**14 个 suite / 126 项检查**，形状契约的逐条断言；同一份代码
   既能被 `run.mjs`（跨包运行器）执行，也能被快照后的 `vendor/run.test.mjs`
   （`node --test`）执行。
 
@@ -156,7 +156,7 @@ packages/web-service-contract   ──sync-contract.mjs─▶ <插件>/test/cont
    - [ ] `"test": "node --test"`（无参自动发现，测试文件 `*.test.mjs`）；
    - [ ] `"test:contract": "node test/contract/run.mjs --target ."`。
 5. **契约达成**：
-   - [ ] `node test/contract/run.mjs --target .` 113/113（允许的宿主差异只走
+   - [ ] `node test/contract/run.mjs --target .` 126/126（允许的宿主差异只走
          openapi-responses 的 hostSpecific 声明）；
    - [ ] README 写明与基准的「语义差异」逐条。
 6. **注册进合并项目**：
@@ -165,5 +165,5 @@ packages/web-service-contract   ──sync-contract.mjs─▶ <插件>/test/cont
    - [ ] `lib/engines.mjs`：引擎表加一行（id/pkg/host/home/defaultPort/onenatCli/detect）；
    - [ ] `scripts/sync-shared.mjs` 与 `sync-all.mjs`/`check-sync.mjs`/`test-all.mjs`
          的默认包列表加上 `foo-web-service`；
-   - [ ] `npm install && npm run sync && npm run check && npm test`（113/113、全绿）；
+   - [ ] `npm install && npm run sync && npm run check && npm test`（126/126、全绿）；
    - [ ] README（中/英）包一览表加行；`docs/RELEASING.md` 版本对应表加行。

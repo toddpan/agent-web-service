@@ -78,6 +78,18 @@
 | GET /sessions/:id/files/resumable/:uploadId · POST …/resumable/:uploadId/complete · DELETE …/resumable/:uploadId · PUT …/resumable/:uploadId?offset= | core |
 | GET /fs/list · GET /fs/download · POST /fs/upload · POST /fs/mkdir · DELETE /fs/remove | core | 0.9.3：OpenAPI 必须声明这五个端点 |
 
+### files / fs v2（0.11.0 契约扩展，参照实现 dsh-web-service）
+| 方法 路径 | 分类 | 备注 |
+| --- | --- | --- |
+| POST /fs/move · POST /fs/copy · POST /fs/rename | fs-v2 | 原子移动/递归拷贝/重命名，返回最终路径（3.8） |
+| GET /fs/stat | fs-v2 | size/mtime/ctime/type/symlink/sha256/etag |
+| GET /fs/tree | fs-v2 | 递归列目录：depth/glob/type/since + 游标分页 |
+| POST /fs/edit · POST /fs/patch | fs-v2 | search+replace / unified diff |
+| POST /fs/append · POST /fs/write | fs-v2 | 追加写 / If-Match 条件写 |
+| POST /fs/batch · POST /fs/archive | fs-v2 | 批量操作 / 服务端打包 zip、tar.gz |
+| GET /fs/head · GET /fs/tail | fs-v2 | 二进制安全前/后 N 字节读 |
+| GET /fs/download | core（扩展） | 0.11.0 起支持 ?offset=&length= 与 Range 头区间读 |
+
 ### models / settings
 | GET /models | core | `teamModeSupported`（3.2） |
 | GET/PUT /models/default · GET /providers · GET /presets · GET /settings · PATCH /settings/:namespace | core |
@@ -190,6 +202,53 @@
 - `GET /onenat-relay/client/logs` → `data: { lines: string[] }`。
 - 失败：`{ ok:false, code: err.code || 'ONENAT_RELAY_FAILED', error }`，HTTP 状态 `err.status || 400`。
 - `GET /onenat-relay/local-token`：仅本机回环同源（且无 `X-Forwarded-For`/`X-Real-IP`/`Forwarded`）可取，成功去掉 CORS 头并带 `Cross-Origin-Resource-Policy: same-origin`、`X-Content-Type-Options: nosniff`，`data: { token }`；否则 `403 { ok:false, error:'请在本机 <宿主> 界面中操作，或输入管理令牌' }`。
+
+---
+
+## 3.8 文件操作 v2（fs-ops，0.11.0 契约扩展）
+
+参照实现：`dsh-web-service@0.11.x` 的 `src/fs-ops.ts`（`registerFsOpsRoutes`）。本族路由在 `contract/routes.json` 中标记为 **fs-v2** 类：兄弟插件按自身节奏对接，`routes` 套件暂不强制（fs-v2 条目不参与 core/degraded 基线比对，基准仍是 101 条）；契约套件新增 `fs-v2` 用例按**能力探测**校验——端点未实现（404 `Endpoint not found`）时跳过，一旦实现必须满足本节形状。
+
+### 通用约定
+- 所有路径参数均为**绝对路径**；相对路径 → `400 BAD_REQUEST`。
+- **Idempotency-Key**：写操作（move/copy/rename/edit/patch/append/write/batch/archive）支持 `Idempotency-Key` 头幂等重试，命中缓存直接回放上次响应（附 `Idempotent-Replayed: true` 头，TTL 10 分钟）。
+- **dryRun**：move/copy/rename/edit/patch/append/batch 支持 `dryRun:true`——只做校验与预览（响应带 `dryRun:true`），不落任何盘。
+- **软删除（回收站）为可选加分项**，本版契约未定稿；实现方可自行扩展，不得改变上述语义。
+
+### 端点契约
+| 端点 | 请求 | 成功 `data` | 失败 |
+| --- | --- | --- | --- |
+| POST /fs/move | `{from,to,overwrite?,dryRun?}` | `{from,path,moved}`（to 为已存在目录时追加 from 的 basename） | 403 FORBIDDEN（根/home）；404 NOT_FOUND；409 ALREADY_EXISTS；500 MOVE_FAILED |
+| POST /fs/copy | 同上 | `{from,path,size?}`（目录递归） | 同 move，500 COPY_FAILED |
+| POST /fs/rename | `{path,name,dryRun?}`（name 不含分隔符） | `{from,path,renamed}` | 同上；500 RENAME_FAILED |
+| GET /fs/stat | `?path` | `{path,name,type,size?,mtime,ctime,atime,isSymlink,symlinkTarget?,mode,sha256?,etag?}`（etag=`"sha256hex"`） | 404；500 STAT_FAILED |
+| GET /fs/tree | `?path&depth&glob&type&since&limit&cursor` | `{path,entries:[{path,name,type,size?,mtime,depth}],total,truncated,nextCursor?,limit}`（按 path 字典序；limit 缺省 1000，上限 10000；cursor 为偏移量） | 400 DIRECTORY_UNREADABLE；500 TREE_FAILED |
+| POST /fs/edit | `{path,search,replace,all?,dryRun?}`（字面量，非正则；all 缺省 true） | `{path,replacements,size}` | 409 SEARCH_NOT_FOUND / AMBIGUOUS_MATCH；415 NOT_TEXT_FILE（非 UTF-8）；500 EDIT_FAILED |
+| POST /fs/patch | `{path,diff,dryRun?}`（标准 unified diff） | `{path,hunks,size}` | 400 PARSE_FAILED；415 NOT_TEXT_FILE；422 PATCH_CONTEXT_MISMATCH（原子拒绝，不落盘）；500 PATCH_FAILED |
+| POST /fs/append | `{path,content,createDirs?,dryRun?}` | `{path,size,appended}` | 400（父目录不存在）；403；500 APPEND_FAILED |
+| POST /fs/write | `{path,content,ifMatch?,createDirs?}` | `{path,size,sha256,etag}` | 412 PRECONDITION_FAILED（ifMatch 不匹配或目标不存在，附实际 etag）；500 WRITE_FAILED |
+| POST /fs/batch | `{operations:[{op:"move"\|"copy",from,to,overwrite?}\|{op:"delete",path}\|{op:"upload",path,content?,contentBase64?,overwrite?,createDirs?}],dryRun?}`（≤100 条） | `{total,succeeded,failed,results:[{index,op,ok,path?/from?,size?,sha256?,dryRun?,error?,code?}]}`（逐条独立执行，单条失败不影响其余） | 400（空/超限）；upload 条目失败码见下方「batch upload 语义」 |
+| POST /fs/archive | `{path,format:"zip"\|"tar.gz",name?}` | `{path,name,format,size,entries}`（归档写入目标父目录，跳过符号链接；配合 `GET /fs/download` 获取字节流） | 409 ALREADY_EXISTS；500 ARCHIVE_FAILED |
+| GET /fs/head · /fs/tail | `?path&bytes`（缺省 8192，上限 8MiB） | 200 octet-stream + `X-Range-Start/X-Range-End/X-Total-Size` | 400（非常规文件）；404 |
+| GET /fs/download（扩展） | 新增 `?offset=&length=`；支持 `Range: bytes=a-b / a- / -N` | 区间读返回 `206 + Content-Range`、`Accept-Ranges: bytes` | 416 RANGE_NOT_SATISFIABLE |
+
+### batch upload 语义（0.11.x 追加）
+`POST /fs/batch` 的 `operations` 条目支持 `{ op:"upload", path, content?, contentBase64?, overwrite?, createDirs?, dryRun? }`：
+- `path` 必须为绝对路径，禁止根目录或用户主目录根（`FORBIDDEN`）；目标不能是已存在目录（`ALREADY_EXISTS`）。
+- `content`（UTF-8 文本）与 `contentBase64`（合法 Base64 二进制）必须**二选一**；均缺失或同时提供 → 单条 `ok:false, code:"BAD_REQUEST"`。
+- 体积保护：单条解码后 ≤ **1 MiB**，单次 batch 所有 upload 总和 ≤ **10 MiB**，超限 → 单条 `ok:false, code:"PAYLOAD_TOO_LARGE"`。
+- `overwrite` 缺省 `false`：目标已存在 → `ALREADY_EXISTS`；`true` 覆盖写入。`createDirs` 缺省 `false`：父目录不存在 → `BAD_REQUEST`；`true` 递归创建父目录。
+- `dryRun:true`（条目或顶层）：只做路径/参数/冲突/体积校验不落盘，返回 `{ index, op:"upload", ok:true, dryRun:true, path, size }`。
+- 成功落盘返回 `{ index, op:"upload", ok:true, path, size, sha256 }`；单条失败不影响同批其余操作，支持既有 `Idempotency-Key` 缓存回放。
+
+### 契约明示（既有端点语义澄清）
+- `POST /fs/mkdir`：**不递归**——父目录必须已存在，同名条目 409 `ALREADY_EXISTS`。
+- `POST /fs/upload`：**不自动创建父目录**——目标目录必须已存在，否则 400 `DIRECTORY_UNREADABLE`；同名自动追加 `-1/-2` 后缀永不覆盖。
+- **非 UTF-8 编码**：`/fs/edit`、`/fs/patch` 仅接受合法 UTF-8 文本（415 `NOT_TEXT_FILE`）；二进制请用 `/fs/download` 区间读 + `/fs/upload` 整文件工作流。
+
+### 测试
+- dsh：`npm run test:fs-v2`（`scripts/test-fs-v2.mjs`，真实文件系统端到端）+ `npm run test:openapi-fs`。
+- 契约套件：`suites/fs-v2.check.mjs`（能力探测，兄弟插件未实现时 skip 不算失败）。
 
 ---
 

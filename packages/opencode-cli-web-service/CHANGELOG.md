@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.1 — 2027-01-01
+
+文件操作 v2 契约扩展（契约 0.11.0，`fs-v2` 路由族，对齐 dsh-web-service `fs-ops.ts` 参照实现）：
+
+- 新增 `server/routes/fs-ops.mjs`：`POST /fs/move` / `/fs/copy` / `/fs/rename`、`GET /fs/stat`（sha256/弱 ETag）、`GET /fs/tree`（depth/glob/type/since 过滤 + 游标分页）、`POST /fs/edit`（search+replace，二进制 415）、`POST /fs/patch`（unified diff，上下文不匹配 422）、`POST /fs/append`、`POST /fs/write`（If-Match 条件写，412）、`POST /fs/batch`（≤100 条逐文件结构化结果）、`POST /fs/archive`（zip/tar.gz 内建打包器）、`GET /fs/head` / `/fs/tail`（二进制安全区间读）。
+- 写操作统一支持 `Idempotency-Key` 头幂等重试（10 分钟 TTL，重放附 `Idempotent-Replayed: true`）与 `dryRun` 只校验不落盘。
+- `GET /fs/download` 扩展 `?offset=&length=` 字节区间与 `Range` 头（206 + Content-Range；越界 416 RANGE_NOT_SATISFIABLE）。
+- OpenAPI 声明整族补齐（13 条 fs-v2 端点 + /fs/download 追加 offset/length 参数与 206/416 响应码），`/openapi.json` 与 Swagger UI 同步可见。
+- 新增 `test/unit/fs-ops.test.mjs`（9 项：dryRun/overwrite/递归拷贝/tree 过滤分页/edit 415·AMBIGUOUS_MATCH/patch PARSE_FAILED/write createDirs/batch 超限·dryRun/archive tar.gz/head-tail 边界/幂等重放）；契约一致性 125 项全绿（fs-v2 12 项由跳过转为通过）。
+- 修复 `web-service-contract/vendor/run.test.mjs`：改为「每 suite 一份夹具」（与 run.mjs 语义一致），修复 fs-v2 等存在跨检查项状态依赖的 suite 在 `node --test` 下的误报（已同步全部 CLI 型插件契约快照）。
+
 ## 0.1.0 — 2026-12-17
 
 首个公开发布。把 opencode CLI（`opencode serve`，HTTP + SSE 协议）能力封装成本机常驻的 HTTP + SSE Web 服务，接口形状对齐家族基准 `dsh-web-service@0.10.4`，由 `web-service-contract` 一致性套件保证（**113 项检查全绿**，v0.1.1 含「OpenAPI 声明响应码与契约表逐条相等」）。

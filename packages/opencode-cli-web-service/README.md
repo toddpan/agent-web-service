@@ -2,7 +2,7 @@
 
 把 **opencode CLI**（`opencode serve`，HTTP + SSE 协议）封装成 **HTTP + SSE Web 服务**：launchd 常驻、远程可访问。**接口形状对齐家族基准 [`dsh-web-service@0.10.4`](https://github.com/toddpan/dsh-webapi)**——同一个路由族、同一套响应信封 `{ok, data?, error?, code?, timestamp}`，给 dsh-web-service 写的客户端基本可以直接换 baseUrl 使用。
 
-接口一致性由家族契约套件保证：`node test/contract/run.mjs --target .`（113 项检查全绿，见「契约测试」节）。
+接口一致性由家族契约套件保证：`node test/contract/run.mjs --target .`（126 项检查全绿，见「契约测试」节）。
 
 ## 功能一览
 
@@ -95,7 +95,8 @@ curl -X POST "$BASE/sessions/$SID/files?filename=a.txt" -H "X-API-Key: $KEY" --d
 | streaming | `POST /sessions/:id/prompt`（同步）· `POST /sessions/:id/prompt-stream`（SSE）· `GET /sessions/:id/events`（SSE 广播；附加 `?afterSeq=` 续传、`?live=false` JSON）· `POST /chat/completions`（OpenAI 兼容） |
 | models | `GET /models`（`teamModeSupported:false`）· `GET/PUT /models/default`（PUT 写服务 config.json）· `GET /providers` · `GET /presets`（恒空）· `GET /settings` · `PATCH /settings/:namespace`（仅 web-service 子集） |
 | model-config | `GET /model-config/inspect`（runtime=opencode 真实巡检）· `GET /model-config/native/inspect`、`POST /model-config/{preview,apply,rollback}`（恒 501 NOT_SUPPORTED）· `GET /model-config/node/inspect`、`POST /model-config/node/{preview,apply,rollback}`（恒 503 MODEL_NODE_NOT_INSTALLED） |
-| fs | `GET /fs/list` · `GET /fs/download` · `POST /fs/mkdir` · `DELETE /fs/remove` · `POST /fs/upload`（multipart 或原始流） |
+| fs | `GET /fs/list` · `GET /fs/download`（支持 `?offset=&length=` 与 `Range` 头区间读，206/416）· `POST /fs/mkdir` · `DELETE /fs/remove` · `POST /fs/upload`（multipart 或原始流） |
+| fs-v2 | `POST /fs/move` · `POST /fs/copy` · `POST /fs/rename` · `GET /fs/stat`（sha256/ETag）· `GET /fs/tree`（depth/glob/type/since 过滤 + 游标分页）· `POST /fs/edit` · `POST /fs/patch` · `POST /fs/append` · `POST /fs/write`（If-Match 条件写）· `POST /fs/batch` · `POST /fs/archive`（zip/tar.gz）· `GET /fs/head` · `GET /fs/tail`（写操作支持 `Idempotency-Key` 幂等重试与 `dryRun` 预览，契约 0.11.0 对齐 dsh 参照实现） |
 | files | `GET/POST /sessions/:id/files` · `GET /sessions/:id/files/download` · `POST /sessions/:id/files/resumable` + `GET/PUT/DELETE .../resumable/:uploadId` + `POST .../complete`（分片断点续传，落盘会话工作区） |
 | skills | `GET/POST /skills` · `GET /skills/:name` · `GET /skills/:name/body` · `GET /skills/:name/archive`（.tgz）· `PUT/DELETE /skills/:name`（根：user=opencode 配置目录 skills / agents=`~/.agents/skills` / project（`.opencode/skills` 优先）/ custom=`cfg.customSkillDirs`；兼容 `root=user-dsh` 别名） |
 | plugins | `GET /plugins`（opencode 配置 `plugin` 数组投影，`family:'opencode'`） |
@@ -164,7 +165,7 @@ opencode-onenat logout
 
 ```bash
 npm test                # node --test：契约套件（vendor 包装）+ 引擎/路由单测，全部离线
-npm run test:contract   # node test/contract/run.mjs --target .（113 项检查）
+npm run test:contract   # node test/contract/run.mjs --target .（126 项检查）
 ```
 
 - 契约夹具（`test/harness.mjs` + `test/fake-engine.mjs` + `test/fake-onenat.mjs`）：随机端口、临时数据目录、FakeEngine/FakeOnenatRelay，全程不触真实 opencode 与真实 oneNat。

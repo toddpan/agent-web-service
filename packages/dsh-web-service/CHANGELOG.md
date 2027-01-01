@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 — 2026-12-16
+
+- **File operations v2 contract extension (`src/fs-ops.ts`, `src/openapi.ts`)**: 13 new AI-agent file endpoints under `/api/v1/fs/*` — move / copy / rename (atomic, final path returned), stat (size/mtime/ctime/symlink/sha256/ETag), tree (depth/glob/type/since filters + cursor paging), edit (search+replace, UTF-8 only), patch (unified diff with atomic context validation), append (log-style writes), write (If-Match ETag optimistic concurrency), batch (move/copy/delete with per-item structured results), archive (server-side zip / tar.gz), head/tail (binary-safe slice reads). All writes support `Idempotency-Key` retry and most support `dryRun` preview. `/fs/download` now supports `?offset=&length=` and `Range` header byte-range reads (206/416). Soft-delete (recycle bin) is documented as an optional future item.
+- **Tests (`scripts/test-fs-v2.mjs`, `scripts/test-openapi-fs.mjs`)**: new `npm run test:fs-v2` end-to-end suite on the real filesystem; `test:openapi-fs` extended to cover the new endpoint declarations and route/spec cross-checks.
+- **Contract**: `web-service-contract` gains `fs-v2` route class + `suites/fs-v2.check.mjs` capability-probe suite (siblings may adopt incrementally); `docs/INTERFACE-CONTRACT.md` §2 + §3.8 updated.
+
+
 ## 0.10.4 — 2026-12-15
 
 - **Fix: `/models` DSH `0.3.x` compatibility (`src/models.ts`, `lib/models.js`)**: when `sessionController.modelCatalog()` is unavailable on DSH 0.3.x, fall back to probing `modelController.catalog()` directly — this avoids returning provider routing names as if they were model IDs.

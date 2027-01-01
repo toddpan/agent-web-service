@@ -69,7 +69,7 @@
 契约测试怎么跑（离线、随机端口、临时数据目录，不触真实 Claude CLI / oneNat）：
 
 ```bash
-npm run test:contract          # node test/contract/run.mjs --target .（113 项检查）
+npm run test:contract          # node test/contract/run.mjs --target .（126 项检查）
 npm test                       # node --test（契约套件 + test/unit/ 单测）
 ```
 

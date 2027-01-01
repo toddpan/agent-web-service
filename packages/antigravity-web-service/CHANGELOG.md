@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.1 — 2027-01-01
+
+文件操作 v2 契约扩展（对齐 `dsh-web-service@0.11.0` 参照实现，契约 `web-service-contract` fs-v2 路由族；契约套件 125 项检查全部通过，fs-v2 12 项按能力探测全绿）：
+
+- **新增 `server/routes/fs-ops.mjs`（13 条 fs-v2 端点，与 dsh 参照实现逐项一致）**：`POST /fs/move`、`POST /fs/copy`（递归）、`POST /fs/rename`、`GET /fs/stat`（size/mtime/ctime/type/symlink/sha256/etag）、`GET /fs/tree`（depth/glob/type/since 过滤 + 游标分页）、`POST /fs/edit`（search+replace，仅合法 UTF-8；0 次 409 `SEARCH_NOT_FOUND`、二进制 415 `NOT_TEXT_FILE`）、`POST /fs/patch`（unified diff，上下文不匹配 422 `PATCH_CONTEXT_MISMATCH`）、`POST /fs/append`（追加写）、`POST /fs/write`（If-Match ETag 条件写，412 `PRECONDITION_FAILED`）、`POST /fs/batch`（批量 move/copy/delete，逐文件结构化结果）、`POST /fs/archive`（zip/tar.gz 打包，返回 `/fs/download` 可取的绝对路径句柄）、`GET /fs/head`、`GET /fs/tail`（二进制安全区间读）。
+- **通用约定**：写操作支持 `Idempotency-Key` 头幂等重试（10 分钟 TTL，重放附 `Idempotent-Replayed: true`，不二次落盘）；`dryRun:true` 只校验预览不落盘；`overwrite` / `createDirs` 语义与 dsh 一致；根目录与用户主目录根为保护目标（403）。
+- **`GET /fs/download` 字节区间读**：`?offset=&length=`（200）与 `Range: bytes=a-b / a- / -N`（206 + `Content-Range` + `Accept-Ranges`）；区间越界 416 `RANGE_NOT_SATISFIABLE`。
+- **OpenAPI**：`/openapi.json` 补齐全部 fs-v2 端点声明与 `/fs/download` 的 offset/length 参数、206/416 响应码。
+- **契约快照**：经 `scripts/sync-contract.mjs` 重新快照至 `web-service-contract` v0.1.1（vendor `run.test.mjs` 改为按 suite 共享夹具，与 `run.mjs` 语义一致；fs-v2 跨检查项状态依赖在 `node --test` 下不再误报）。
+- **测试**：新增 `test/unit/fs.v2.test.mjs` 13 用例（真实 HTTP 端到端：move/copy/rename/stat/tree/edit/patch/append/write/batch/archive/head/tail、区间读、幂等重试与全部错误码 + openapi.json 整族声明）。
+
 ## 0.1.0 — 2026-12-27
 
 首个公开发布。把 Google **Antigravity CLI**（`agy`，stream-json 无头协议）能力封装成本机常驻的 HTTP + SSE Web 服务，接口形状对齐家族基准 `dsh-web-service@0.10.4`，由 `web-service-contract` 一致性套件保证（**113 项检查全绿**，v0.1.1 含「OpenAPI 声明响应码与契约表逐条相等」）。

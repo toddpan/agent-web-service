@@ -2,7 +2,7 @@
 
 把 **OpenAI Codex CLI**（`codex app-server`，v2 JSON-RPC 协议）封装成 **HTTP + SSE Web 服务**：launchd 常驻、远程可访问。**接口形状对齐家族基准 [`dsh-web-service@0.10.4`](https://github.com/toddpan/dsh-webapi)**——同一个路由族、同一套响应信封 `{ok, data?, error?, code?, timestamp}`，给 dsh-web-service 写的客户端基本可以直接换 baseUrl 使用。
 
-接口一致性由家族契约套件保证：`node test/contract/run.mjs --target .`（113 项检查全绿，见「契约测试」节）。
+接口一致性由家族契约套件保证：`node test/contract/run.mjs --target .`（126 项检查全绿，见「契约测试」节）。
 
 ## 功能一览
 
@@ -163,7 +163,7 @@ codex-onenat logout
 
 ```bash
 npm test                # node --test：契约套件（vendor 包装）+ 引擎/路由单测，全部离线
-npm run test:contract   # node test/contract/run.mjs --target .（113 项检查）
+npm run test:contract   # node test/contract/run.mjs --target .（126 项检查）
 ```
 
 - 契约夹具（`test/harness.mjs` + `test/fake-engine.mjs` + `test/fake-onenat.mjs`）：随机端口、临时数据目录、FakeEngine/FakeOnenatRelay，全程不触真实 codex 与真实 oneNat。

@@ -60,7 +60,13 @@ async function runCheck(suite, check) {
   const t = createT(name)
   const started = Date.now()
   try {
-    await check.run(suite.h, t)
+    const verdict = await check.run(suite.h, t)
+    if (verdict === false) {
+      // 能力探测跳过：端点未实现（fs-v2 等渐进对接路由族），不算失败也不算通过
+      skip += 1
+      if (args.verbose) console.log(`  ⊘ ${check.name}（端点未实现，跳过）`)
+      return { name, suite: suite.name, check: check.name, status: 'skip' }
+    }
     pass += 1
     if (args.verbose) console.log(`  ✓ ${check.name}`)
     return { name, suite: suite.name, check: check.name, status: 'pass', ms: Date.now() - started }

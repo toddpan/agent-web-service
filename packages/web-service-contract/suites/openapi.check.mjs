@@ -3,12 +3,23 @@
 // 兄弟插件 GET /openapi.json 的操作集合必须 ⊇ dsh 0.10.4 的全部操作
 // （contract/openapi-dsh-0.10.4.json；dsh 的 paths['/model-node'] 是非标准 description 键，不要求复制），
 // 另须声明 POST /api-keys/{id}/reveal（契约 2 节 keys 注记）与 /onenat-relay/* 全部 11 条。
-// /fs/* 五端点的参数声明必须与 dsh 逐项一致（参照 dsh scripts/test-openapi-fs.mjs 的断言）。
+// /fs/* 五端点的参数声明必须与 dsh 逐项一致（参照 dsh scripts/test-openapi-fs.mjs 的断言）；
+// fs-v2 契约扩展（0.11.0）端点允许渐进对接：已声明时参数/方法须与 routes.json class=fs-v2 一致，
+// /fs/download 允许追加固选参数（offset/length 区间读）。
 // 家族路由声明的响应码集合必须与 contract/openapi-responses.json 逐条相等（宿主专属差异除外）。
 import { readFileSync } from 'node:fs'
 
 const dshSpec = JSON.parse(readFileSync(new URL('../contract/openapi-dsh-0.10.4.json', import.meta.url), 'utf8'))
 const responsesTable = JSON.parse(readFileSync(new URL('../contract/openapi-responses.json', import.meta.url), 'utf8'))
+const routesTable = JSON.parse(readFileSync(new URL('../contract/routes.json', import.meta.url), 'utf8'))
+
+/** routes.json 中 class=fs-v2 的操作键集合（'METHOD /path'，path 保持 dsh 风格） */
+const fsV2Ops = new Set(
+  (routesTable.routes || [])
+    .filter((r) => r.class === 'fs-v2')
+    .map((r) => `${r.method.toUpperCase()} ${r.path}`),
+)
+const isFsV2Op = (method, p) => fsV2Ops.has(`${method.toUpperCase()} ${p}`)
 
 /** 路径参数归一：/sessions/{id} 与 /sessions/:id → /sessions/{} */
 const normPath = (p) => p.replace(/\{[^}]+\}/g, '{}').replace(/\/:[^/]+/g, '/{}')
@@ -91,13 +102,17 @@ export const checks = [
     run: async (h, t) => {
       const spec = await loadSpec(h, t)
       const problems = []
-      const cmpParams = (p, m) => {
+      const cmpParams = (p, m, { subset = false } = {}) => {
         const want = paramsOf(dshSpec, p, m)
         const got = paramsOf(spec, p, m)
-        if (JSON.stringify(want) !== JSON.stringify(got)) problems.push(`${m.toUpperCase()} ${p} 参数：dsh=${JSON.stringify(want)} 实际=${JSON.stringify(got)}`)
+        const ok = subset
+          ? want.every((w) => got.includes(w))
+          : JSON.stringify(want) === JSON.stringify(got)
+        if (!ok) problems.push(`${m.toUpperCase()} ${p} 参数：dsh=${JSON.stringify(want)} 实际=${JSON.stringify(got)}`)
       }
       cmpParams('/fs/list', 'get')
-      cmpParams('/fs/download', 'get')
+      // /fs/download：0.11.0 允许追加 offset/length 区间读固选参数（dsh 参数须为子集）
+      cmpParams('/fs/download', 'get', { subset: true })
       cmpParams('/fs/remove', 'delete')
       cmpParams('/fs/upload', 'post')
       // /fs/mkdir：JSON body 必填 {path, name}
@@ -111,14 +126,22 @@ export const checks = [
       const up = spec?.paths?.['/fs/upload']?.post?.requestBody?.content || {}
       if (!up['multipart/form-data']) problems.push('/fs/upload 未声明 multipart/form-data body')
       if (!up['application/octet-stream']) problems.push('/fs/upload 未声明 application/octet-stream（原始流）body')
-      // 不允许声明未实现的方法
+      // 不允许声明未实现的方法（fs-v2 契约扩展端点按 routes.json 白名单放行）
       const allowed = { '/fs/list': ['get'], '/fs/download': ['get'], '/fs/upload': ['post'], '/fs/mkdir': ['post'], '/fs/remove': ['delete'] }
+      const declared = new Set()
       for (const [p, ops] of Object.entries(spec?.paths || {})) {
         if (!p.startsWith('/fs/')) continue
         for (const m of Object.keys(ops || {})) {
           if (!['get', 'post', 'put', 'patch', 'delete'].includes(m)) continue
-          if (!allowed[p]?.includes(m)) problems.push(`${p} 声明了未实现的 ${m.toUpperCase()}（dsh 无此操作）`)
+          declared.add(`${m.toUpperCase()} ${p}`)
+          if (!allowed[p]?.includes(m) && !isFsV2Op(m, p)) problems.push(`${p} 声明了未实现的 ${m.toUpperCase()}（dsh 无此操作）`)
         }
+      }
+      // 已声明 fs-v2 扩展时，声明集合必须与 routes.json 的 fs-v2 路由族逐条相等（不许只挑一半）
+      const declaredV2 = [...fsV2Ops].filter((o) => declared.has(o))
+      if (declaredV2.length > 0 && declaredV2.length !== fsV2Ops.size) {
+        const missing = [...fsV2Ops].filter((o) => !declared.has(o))
+        problems.push(`fs-v2 扩展端点须整族声明（缺 ${missing.length} 条）：${missing.sort().join(', ')}`)
       }
       t.ok(problems.length === 0, `fs 声明与 dsh 不一致 ${problems.length} 处：\n  ${problems.join('\n  ')}`)
     },
@@ -133,12 +156,17 @@ export const checks = [
         for (const [m, op] of Object.entries(methods || {})) {
           if (!['get', 'post', 'put', 'patch', 'delete'].includes(m)) continue
           const key = `${m.toUpperCase()} ${normPath(p)}`
+          if (isFsV2Op(m, normPath(p))) continue // fs-v2 契约扩展：响应码契约由 fs-v2 套件按能力探测校验
           if (key in responsesTable.meta.hostSpecific) continue // 确属宿主能力差异，各自如实声明
           const want = responsesTable.operations[key]
           if (!want) continue // 宿主私有扩展（不在家族表内），不约束
           seen.add(key)
           const got = Object.keys(op?.responses || {}).sort()
-          if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`${key}：契约=${JSON.stringify(want)} 实际=${JSON.stringify(got)}`)
+          // /fs/download 0.11.0 扩展：允许追加区间读响应码 206/416（其余仍须逐条相等）
+          const isRangeExtension = key === 'GET /fs/download'
+          const extra = got.filter((c) => !want.includes(c))
+          const extraOk = isRangeExtension && extra.every((c) => ['206', '416'].includes(c))
+          if (!extraOk && JSON.stringify(got) !== JSON.stringify(want)) problems.push(`${key}：契约=${JSON.stringify(want)} 实际=${JSON.stringify(got)}`)
         }
       }
       const missing = Object.keys(responsesTable.operations).filter((k) => !seen.has(k))

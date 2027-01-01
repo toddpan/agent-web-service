@@ -1,5 +1,5 @@
 // contract-package.test.mjs — 契约包（packages/web-service-contract）数据形状断言：
-// routes.json / openapi-responses.json 的条数、loadChecks() 的 14 suite / 113 检查项、
+// routes.json / openapi-responses.json 的条数、loadChecks() 的 15 suite / 126 检查项、
 // sync-contract.mjs 快照能力（每个快照 .mjs 带来源头注释）。
 // 本文件放根 test/（不属于契约包自身），全部离线（快照写到临时目录）。
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
@@ -27,10 +27,10 @@ async function walkMjs(dir, base = dir, out = []) {
   return out.sort()
 }
 
-test('contract/routes.json：101 条路由（权威基准表，dsh-web-service@0.10.4）', async () => {
+test('contract/routes.json：114 条路由（权威基准表，dsh-web-service@0.10.4 + fs-v2 契约扩展 0.11.0）', async () => {
   const routesDoc = await readJson(path.join('contract', 'routes.json'))
   assert.ok(Array.isArray(routesDoc.routes), 'routes.json 应含 routes 数组')
-  assert.equal(routesDoc.routes.length, 101)
+  assert.equal(routesDoc.routes.length, 114)
   assert.equal(routesDoc.meta?.source, 'dsh-web-service@0.10.4', '基准来源声明')
 })
 
@@ -40,12 +40,12 @@ test('contract/openapi-responses.json：98 个操作且 hostSpecific 6 条', asy
   assert.equal(Object.keys(resp.meta?.hostSpecific || {}).length, 6)
 })
 
-test('loadChecks()：14 个 suite，合计 113 项检查', async () => {
+test('loadChecks()：15 个 suite，合计 126 项检查', async () => {
   const { loadChecks } = await import(pathToFileURL(path.join(CONTRACT_PKG, 'checks.index.mjs')))
   const suites = await loadChecks()
-  assert.equal(suites.length, 14, 'suite 数量')
+  assert.equal(suites.length, 15, 'suite 数量')
   const total = suites.reduce((n, s) => n + s.checks.length, 0)
-  assert.equal(total, 113, '检查项总数')
+  assert.equal(total, 126, '检查项总数')
   for (const s of suites) {
     assert.ok(s.name && Array.isArray(s.checks) && s.checks.length > 0, `suite ${s.name} 结构`)
   }

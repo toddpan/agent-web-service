@@ -143,16 +143,16 @@ agent-web-service login
 
 | 引擎 ID | 应用 | 本地默认 API 地址 | 数据目录 | npm 包（版本） | 说明 |
 | --- | --- | --- | --- | --- | --- |
-| `claude-code` | **Claude Code** | `http://127.0.0.1:3082/api/v1` | `~/.claude/claude-code-web-service` | `claude-code-web-service` (`0.3.0`) | 封装 `claude` CLI；支持会话真重命名、默认模型与 USD 成本统计 |
-| `codex` | **Codex** | `http://127.0.0.1:3083/api/v1` | `~/.codex/codex-web-service` | `codex-web-service` (`0.1.0`) | 封装 OpenAI `codex app-server` CLI |
-| `pi` | **PI** | `http://127.0.0.1:3091/api/v1` | `~/.pi/pi-web-service` | `pi-web-service` (`0.4.1`) | 封装 `pi --mode rpc`；原生支持会话级 `systemPrompt` |
-| `opencode` | **OpenCode** | `http://127.0.0.1:3084/api/v1` | `~/.opencode/opencode-web-service` | `opencode-cli-web-service` (`0.1.0`) | 封装 `opencode serve`（HTTP + SSE）；原生支持压缩、计划模式与中断 |
-| `antigravity` | **Antigravity** | `http://127.0.0.1:3085/api/v1` | `~/.antigravity/antigravity-web-service` | `antigravity-web-service` (`0.1.0`) | 封装 Google **agy** CLI（stream-json 无头多轮）；默认自动批准工具权限（可配 `skipPermissions:false`） |
-| `zcode` | **ZCode** | `http://127.0.0.1:3081/api/v1` | `~/.zcode/zcode-web-service` | `zcode-web-service` (`0.4.0`) | 封装 ZCode CLI / macOS App；原生支持 goal / plan / compact |
-| `dsh` | **DSH** | DSH 宿主管理（默认 `3080`） | DSH 宿主管理 | `dsh-web-service` (`0.10.4`) | **契约基准插件**（BSD-3-Clause），装入 DSH 宿主运行（见 `packages/dsh-web-service/INSTALL.md`） |
+| `claude-code` | **Claude Code** | `http://127.0.0.1:3082/api/v1` | `~/.claude/claude-code-web-service` | `claude-code-web-service` (`0.4.0`) | 封装 `claude` CLI；支持会话真重命名、默认模型与 USD 成本统计 |
+| `codex` | **Codex** | `http://127.0.0.1:3083/api/v1` | `~/.codex/codex-web-service` | `codex-web-service` (`0.2.0`) | 封装 OpenAI `codex app-server` CLI |
+| `pi` | **PI** | `http://127.0.0.1:3091/api/v1` | `~/.pi/pi-web-service` | `pi-web-service` (`0.5.0`) | 封装 `pi --mode rpc`；原生支持会话级 `systemPrompt` |
+| `opencode` | **OpenCode** | `http://127.0.0.1:3084/api/v1` | `~/.opencode/opencode-web-service` | `opencode-cli-web-service` (`0.1.1`) | 封装 `opencode serve`（HTTP + SSE）；原生支持压缩、计划模式与中断 |
+| `antigravity` | **Antigravity** | `http://127.0.0.1:3085/api/v1` | `~/.antigravity/antigravity-web-service` | `antigravity-web-service` (`0.1.1`) | 封装 Google **agy** CLI（stream-json 无头多轮）；默认自动批准工具权限（可配 `skipPermissions:false`） |
+| `zcode` | **ZCode** | `http://127.0.0.1:3081/api/v1` | `~/.zcode/zcode-web-service` | `zcode-web-service` (`0.5.0`) | 封装 ZCode CLI / macOS App；原生支持 goal / plan / compact |
+| `dsh` | **DSH** | DSH 宿主管理（默认 `3080`） | DSH 宿主管理 | `dsh-web-service` (`0.11.0`) | **契约基准插件**（BSD-3-Clause），装入 DSH 宿主运行（见 `packages/dsh-web-service/INSTALL.md`） |
 
-所有 CLI 引擎通过 **14 suite / 113 项**家族统一契约检查（`packages/web-service-contract`）保证接口一致。
-> 口径说明：**113 项**是家族统一契约套件（`packages/web-service-contract`，跨插件同表逐条校验）的检查项数；各引擎插件 `npm test` 的总数 = 113 项契约检查 + 该插件自有单元测试数，两者口径不同、不矛盾（例：pi 包 `npm test` 共 177 项 = 113 项家族契约 + 本包自有单测，见 `packages/pi-web-service/README.md` 的口径换算）。
+所有 CLI 引擎通过 **15 suite / 126 项**家族统一契约检查（`packages/web-service-contract`）保证接口一致。
+> 口径说明：**126 项**是家族统一契约套件（`packages/web-service-contract`，跨插件同表逐条校验）的检查项数；各引擎插件 `npm test` 的总数 = 126 项契约检查 + 该插件自有单元测试数，两者口径不同、不矛盾（例：pi 包 `npm test` 共 195 项 = 126 项家族契约 + 本包自有单测，见 `packages/pi-web-service/README.md` 的口径换算）。
 
 ---
 
@@ -179,7 +179,7 @@ agent-web-service/
 ```bash
 npm install            # 安装 workspace 软链（零外部运行时依赖）
 npm test               # 全仓单测
-npm run test:contract  # 每个 CLI 插件 113 项家族统一契约验收（插件 npm test 总数 = 113 契约 + 自有单测）
+npm run test:contract  # 每个 CLI 插件 126 项家族统一契约验收（插件 npm test 总数 = 126 契约 + 自有单测）
 npm run sync           # 重新分发共享模块与契约快照
 npm run check          # 共享模块 + 契约快照零漂移校验
 ```

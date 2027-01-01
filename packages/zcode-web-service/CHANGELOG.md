@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0 — 2027-01-01
+
+**文件操作 v2（fs-ops 契约扩展，对齐 dsh-web-service 0.11.0 参照实现）**：新增 `server/routes/fs-ops.mjs` 13 条端点，接口路径/参数/响应结构与 dsh 逐项一致；写操作支持 `Idempotency-Key` 头幂等重试（回放附 `Idempotent-Replayed: true`）与 `dryRun` 预览；`/fs/download` 补字节区间读（`?offset=&length=` 与 `Range` 头 → 206 + Content-Range，越界 416 `RANGE_NOT_SATISFIABLE`）。
+
+- `POST /fs/move`（to 为目录时追加 basename、overwrite、原子 rename）、`POST /fs/copy`（递归）、`POST /fs/rename`
+- `GET /fs/stat`（size/mtime/ctime/atime/mode/type/symlink + 文件 sha256/etag）
+- `GET /fs/tree`（depth/glob/type/since 过滤 + cursor 游标分页；glob 只过滤文件，目录恒下钻——dsh 同语义）
+- `POST /fs/edit`（字面量 search+replace；0 次 409 `SEARCH_NOT_FOUND`、多次且 `all:false` 409 `AMBIGUOUS_MATCH`、二进制 415 `NOT_TEXT_FILE`）
+- `POST /fs/patch`（unified diff；上下文不匹配 422 `PATCH_CONTEXT_MISMATCH` 且不落盘、无 hunk 头 400 `PARSE_FAILED`）
+- `POST /fs/append`、`POST /fs/write`（ifMatch 乐观并发，不匹配 412 `PRECONDITION_FAILED`）
+- `POST /fs/batch`（≤100 条 move/copy/delete，逐条结构化 results）、`POST /fs/archive`（最小 zip / ustar tar.gz 打包到目录旁）
+- `GET /fs/head`、`GET /fs/tail`（二进制安全区间读，`X-Range-Start/End/Total-Size` 头）
+- **OpenAPI**：`/fs/download` 参数声明补 `offset/length`（206/416 响应码），新增 fs-v2 13 条路径声明（与 dsh openapi.ts 摘要/错误码对齐）
+- **测试**：新增 `test/unit/fs-ops.test.mjs` 12 用例；契约 fs-v2 套件 12/12 绿，全套 125/125 绿，`npm test` 215/215 绿
+
 ## 0.4.0 — 2026-12-16
 
 接口对齐 `dsh-web-service@0.10.4`：契约一致性套件（`web-service-contract`）**113 项检查全部通过**（基线为 75 过 / 37 挂；v0.1.1 新增「OpenAPI 声明响应码与契约表逐条相等」）。本轮为「同步实现 + 共享模块 vendoring」：

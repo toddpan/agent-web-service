@@ -137,16 +137,16 @@ One machine (1 background Hub + 1 oneNat tunnel)
 
 | Engine ID | App | Default Local API | Data Directory | npm Package (Version) | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `claude-code` | **Claude Code** | `http://127.0.0.1:3082/api/v1` | `~/.claude/claude-code-web-service` | `claude-code-web-service` (`0.3.0`) | Wraps `claude` CLI; native session rename, writable default model, USD cost stats |
-| `codex` | **Codex** | `http://127.0.0.1:3083/api/v1` | `~/.codex/codex-web-service` | `codex-web-service` (`0.1.0`) | Wraps OpenAI `codex app-server` CLI |
-| `pi` | **PI** | `http://127.0.0.1:3091/api/v1` | `~/.pi/pi-web-service` | `pi-web-service` (`0.4.1`) | Wraps `pi --mode rpc`; native session `systemPrompt` |
-| `antigravity` | **Antigravity** | `http://127.0.0.1:3085/api/v1` | `~/.antigravity/antigravity-web-service` | `antigravity-web-service` (`0.1.0`) | Wraps the Google **agy** CLI (stream-json headless multi-turn); auto-approves tool permissions by default (config `skipPermissions:false`) |
-| `opencode` | **OpenCode** | `http://127.0.0.1:3084/api/v1` | `~/.opencode/opencode-web-service` | `opencode-cli-web-service` (`0.1.0`) | Wraps `opencode serve` (HTTP + SSE); native compact, plan mode, and interrupt |
-| `zcode` | **ZCode** | `http://127.0.0.1:3081/api/v1` | `~/.zcode/zcode-web-service` | `zcode-web-service` (`0.4.0`) | Wraps ZCode CLI / macOS App; native goal / plan / compact |
-| `dsh` | **DSH** | Host-managed (`3080`) | Host-managed | `dsh-web-service` (`0.10.4`) | **Contract baseline plugin** (BSD-3-Clause); installed inside the DSH host (`packages/dsh-web-service/INSTALL.md`) |
+| `claude-code` | **Claude Code** | `http://127.0.0.1:3082/api/v1` | `~/.claude/claude-code-web-service` | `claude-code-web-service` (`0.4.0`) | Wraps `claude` CLI; native session rename, writable default model, USD cost stats |
+| `codex` | **Codex** | `http://127.0.0.1:3083/api/v1` | `~/.codex/codex-web-service` | `codex-web-service` (`0.2.0`) | Wraps OpenAI `codex app-server` CLI |
+| `pi` | **PI** | `http://127.0.0.1:3091/api/v1` | `~/.pi/pi-web-service` | `pi-web-service` (`0.5.0`) | Wraps `pi --mode rpc`; native session `systemPrompt` |
+| `antigravity` | **Antigravity** | `http://127.0.0.1:3085/api/v1` | `~/.antigravity/antigravity-web-service` | `antigravity-web-service` (`0.1.1`) | Wraps the Google **agy** CLI (stream-json headless multi-turn); auto-approves tool permissions by default (config `skipPermissions:false`) |
+| `opencode` | **OpenCode** | `http://127.0.0.1:3084/api/v1` | `~/.opencode/opencode-web-service` | `opencode-cli-web-service` (`0.1.1`) | Wraps `opencode serve` (HTTP + SSE); native compact, plan mode, and interrupt |
+| `zcode` | **ZCode** | `http://127.0.0.1:3081/api/v1` | `~/.zcode/zcode-web-service` | `zcode-web-service` (`0.5.0`) | Wraps ZCode CLI / macOS App; native goal / plan / compact |
+| `dsh` | **DSH** | Host-managed (`3080`) | Host-managed | `dsh-web-service` (`0.11.0`) | **Contract baseline plugin** (BSD-3-Clause); installed inside the DSH host (`packages/dsh-web-service/INSTALL.md`) |
 
-All CLI engines pass the **14-suite / 113-check family contract suite** (`packages/web-service-contract`).
-> Counting note: **113** is the number of checks in the shared family contract suite (`packages/web-service-contract`, same table verified per plugin). Each engine plugin's `npm test` total = 113 contract checks + that plugin's own unit tests, so the two numbers measure different things (e.g. pi: `npm test` runs 177 = 113 family contract checks + the plugin's own unit tests; see the counting note in `packages/pi-web-service/README.md`).
+All CLI engines pass the **15-suite / 126-check family contract suite** (`packages/web-service-contract`).
+> Counting note: **126** is the number of checks in the shared family contract suite (`packages/web-service-contract`, same table verified per plugin). Each engine plugin's `npm test` total = 126 contract checks + that plugin's own unit tests, so the two numbers measure different things (e.g. pi: `npm test` runs 195 = 126 family contract checks + the plugin's own unit tests; see the counting note in `packages/pi-web-service/README.md`).
 
 ---
 
@@ -155,7 +155,7 @@ All CLI engines pass the **14-suite / 113-check family contract suite** (`packag
 ```bash
 npm install            # Link workspaces (zero external runtime dependencies)
 npm test               # Run all tests across root & workspaces
-npm run test:contract  # Run 113 family contract checks per CLI plugin (plugin npm test total = 113 contract + own unit tests)
+npm run test:contract  # Run 126 family contract checks per CLI plugin (plugin npm test total = 126 contract + own unit tests)
 npm run sync           # Sync shared modules & contract snapshots into plugins
 npm run check          # Verify zero drift for shared modules & contract snapshots
 ```

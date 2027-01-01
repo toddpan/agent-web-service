@@ -6,16 +6,16 @@
 
 **0.3.0 新增：WorkBuddy 节点接入**（从 dsh-web-service node-onboarding / node-runtime / workbuddy-account 完整移植）——登录 WorkBuddy 账号即自动完成 `provision → 受管 ONENAT 隧道 → 安全节点（/v1/* 配对协议）→ bind` 全流程，节点出现在 WorkBuddy 工作台的节点目录中；重启后自动恢复（reprovision 不换身份）。onenat-client 二进制从**共享池**安装（`~/.local/share/onenat-client/`，同机多个 web-service 插件共用一份安装包，跨进程文件锁防并发下载）。
 
-**0.4.0：家族接口定稿对齐**（以 zcode-web-service 0.4.0 为参照）——`server/app.mjs` 提供程序化入口 `createApp()`（契约 4.1，测试可注入 FakeEngine/FakeOnenatRelay）；vendoring 家族共享模块 `server/shared/`（会话级 systemPrompt、/model-config/*）与 `server/onenat-relay/`（oneNat 公网中继 + `pi-onenat` CLI）；会话级 systemPrompt 经 `--append-system-prompt` 重启 pi 子进程真实生效；`PUT /api-keys/port` 家族统一口径；接口由 `web-service-contract` 一致性套件保证（113 项检查，`npm run test:contract`）。详见 [CHANGELOG.md](CHANGELOG.md)。
+**0.4.0：家族接口定稿对齐**（以 zcode-web-service 0.4.0 为参照）——`server/app.mjs` 提供程序化入口 `createApp()`（契约 4.1，测试可注入 FakeEngine/FakeOnenatRelay）；vendoring 家族共享模块 `server/shared/`（会话级 systemPrompt、/model-config/*）与 `server/onenat-relay/`（oneNat 公网中继 + `pi-onenat` CLI）；会话级 systemPrompt 经 `--append-system-prompt` 重启 pi 子进程真实生效；`PUT /api-keys/port` 家族统一口径；接口由 `web-service-contract` 一致性套件保证（126 项检查，`npm run test:contract`）。详见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 测试与契约
 
 ```bash
-npm test                # 无参 node --test：test/unit/* 单测 + test/contract 契约套件（共 177 项）
-npm run test:contract   # 仅契约一致性套件（113 项，跨插件同表逐条校验）
+npm test                # 无参 node --test：test/unit/* 单测 + test/contract 契约套件（共 195 项）
+npm run test:contract   # 仅契约一致性套件（126 项，跨插件同表逐条校验）
 ```
 
-> **177 与 113 的口径换算**：`npm test` 总数 = 113 项家族统一契约检查（`test/contract/`，即 `packages/web-service-contract` 快照，所有 CLI 引擎同一张表）+ 本包自有单元测试（`test/unit/*` 共 45 个 test()；177 为 node --test 全量运行口径，含子测试与夹具级用例）。113 是跨插件统一的家族契约项数，177 是本包全量测试项数，两者不矛盾；伞包 README 中的「14 suite / 113 项」指前者。
+> **195 与 126 的口径换算**：`npm test` 总数 = 126 项家族统一契约检查（`test/contract/`，即 `packages/web-service-contract` 快照，所有 CLI 引擎同一张表）+ 本包自有单元测试（`test/unit/*` 共 64 个 test()；195 为 node --test 全量运行口径，含子测试与夹具级用例）。126 是跨插件统一的家族契约项数，195 是本包全量测试项数，两者不矛盾；伞包 README 中的「15 suite / 126 项」指前者。
 
 ## 架构
 

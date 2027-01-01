@@ -151,10 +151,12 @@ export function buildOpenApiSpec(cfg, version) {
       { name: 'all', in: 'query', required: false, schema: { type: 'string', enum: ['0', '1'] }, description: '1 = 同时包含文件与子目录；缺省只返回目录' },
       { name: 'files', in: 'query', required: false, schema: { type: 'string', enum: ['0', '1'] }, description: 'all 的等价旧别名，1 = 包含文件' },
     ], responses: { 200: ok(), 400: err('path 非绝对路径') } } },
-    '/fs/download': { get: { tags: ['fs'], summary: '下载/内联预览绝对路径文件（inline=1 时 Content-Disposition 为 inline）', security: bearer, parameters: [
+    '/fs/download': { get: { tags: ['fs'], summary: '下载/内联预览绝对路径文件（inline=1 时 Content-Disposition 为 inline；支持 ?offset=&length= 与 Range 头字节区间读，206 + Content-Range，越界 416）', security: bearer, parameters: [
       { name: 'path', in: 'query', required: true, schema: { type: 'string' }, description: '文件的绝对路径' },
       { name: 'inline', in: 'query', required: false, schema: { type: 'string', enum: ['0', '1'] }, description: '1 = 内联预览（不触发下载）' },
-    ], responses: { 200: { description: 'file stream' }, 400: err('path 缺失/相对路径/指向目录'), 404: err('not found') } } },
+      { name: 'offset', in: 'query', required: false, schema: { type: 'integer', minimum: 0 }, description: '起始字节偏移（与 Range 头互斥，Range 优先）' },
+      { name: 'length', in: 'query', required: false, schema: { type: 'integer', minimum: 1 }, description: '读取字节数；缺省读到文件末尾' },
+    ], responses: { 200: { description: 'file stream' }, 206: { description: 'Partial Content（字节区间）' }, 400: err('path 缺失/相对路径/指向目录'), 404: err('not found'), 416: err('RANGE_NOT_SATISFIABLE') } } },
     '/fs/mkdir': { post: { tags: ['fs'], summary: '新建目录（path 下新建 name 子目录；同名条目 409 ALREADY_EXISTS）', security: bearer, requestBody: { required: true, content: { 'application/json': { schema: obj({ path: { type: 'string', description: '父目录绝对路径（必须已存在）' }, name: { type: 'string', description: '新目录名：非空、不含路径分隔符、不能是 . 或 ..' } }, ['path', 'name']) } } }, responses: { 200: ok(), 400: err('path 非绝对 / name 非法 / 父目录不存在'), 409: err('ALREADY_EXISTS') } } },
     '/fs/remove': { delete: { tags: ['fs'], summary: '删除文件/目录（绝对路径递归删除；禁删根目录与主目录根 → 403）', security: bearer, parameters: [
       { name: 'path', in: 'query', required: true, schema: { type: 'string' }, description: '要删除的文件或目录绝对路径' },
@@ -170,6 +172,35 @@ export function buildOpenApiSpec(cfg, version) {
         responses: { 200: ok('count/files[]'), 400: err('path 非绝对 / 目录不存在 / 请求体为空'), 413: err('超过 maxUploadBytes 上限') },
       },
     },
+
+    // ---------- 文件操作 v2（fs-ops 契约扩展，对齐 dsh-web-service 0.11.0 参照实现）----------
+    '/fs/move': { post: { tags: ['fs'], summary: '移动文件或目录（原子 rename；to 为目录时追加 basename；overwrite / dryRun / Idempotency-Key）', security: bearer, requestBody: body(obj({ from: { type: 'string', description: '源绝对路径' }, to: { type: 'string', description: '目标绝对路径（目录则追加 basename）' }, overwrite: { type: 'boolean' }, dryRun: { type: 'boolean' } }, ['from', 'to'])), responses: { 200: ok('data: {from, path, moved?, dryRun?}'), 400: err('路径非绝对 / 目标父目录不存在'), 403: err('FORBIDDEN'), 404: err('NOT_FOUND'), 409: err('ALREADY_EXISTS') } } },
+    '/fs/copy': { post: { tags: ['fs'], summary: '拷贝文件或目录（递归；语义同 /fs/move）', security: bearer, requestBody: body(obj({ from: { type: 'string' }, to: { type: 'string' }, overwrite: { type: 'boolean' }, dryRun: { type: 'boolean' } }, ['from', 'to'])), responses: { 200: ok('data: {from, path, size?, dryRun?}'), 400: err(), 404: err(), 409: err() } } },
+    '/fs/rename': { post: { tags: ['fs'], summary: '同目录重命名（name 不含路径分隔符；同名 409；dryRun / Idempotency-Key）', security: bearer, requestBody: body(obj({ path: { type: 'string' }, name: { type: 'string' }, dryRun: { type: 'boolean' } }, ['path', 'name'])), responses: { 200: ok('data: {from, path, renamed}'), 400: err(), 403: err(), 404: err(), 409: err() } } },
+    '/fs/stat': { get: { tags: ['fs'], summary: '单文件/目录元数据（size/mtime/ctime/atime/mode/type/symlink；文件含 sha256 与 etag）', security: bearer, parameters: [{ name: 'path', in: 'query', required: true, schema: { type: 'string' } }], responses: { 200: ok(), 400: err(), 404: err() } } },
+    '/fs/tree': { get: { tags: ['fs'], summary: '递归列目录（depth/glob/type/since 过滤 + cursor 游标分页；limit 缺省 1000 上限 10000）', security: bearer, parameters: [
+      { name: 'path', in: 'query', required: true, schema: { type: 'string' } },
+      { name: 'depth', in: 'query', required: false, schema: { type: 'integer', minimum: 0, maximum: 64 } },
+      { name: 'glob', in: 'query', required: false, schema: { type: 'string' }, description: '文件名 glob（* ? **）' },
+      { name: 'type', in: 'query', required: false, schema: { type: 'string', enum: ['dir', 'file', 'link'] } },
+      { name: 'since', in: 'query', required: false, schema: { type: 'integer' }, description: 'mtime ≥ since（epoch ms）' },
+      { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 10000 } },
+      { name: 'cursor', in: 'query', required: false, schema: { type: 'string' } },
+    ], responses: { 200: ok('data: {path, entries, total, truncated, nextCursor?, limit}'), 400: err() } } },
+    '/fs/edit': { post: { tags: ['fs'], summary: 'search+replace 局部修改（UTF-8 文本，search 为字面量；0 次 409 / 多次且 all:false 409 / 二进制 415）', security: bearer, requestBody: body(obj({ path: { type: 'string' }, search: { type: 'string' }, replace: { type: 'string' }, all: { type: 'boolean', description: '缺省 true' }, dryRun: { type: 'boolean' } }, ['path', 'search', 'replace'])), responses: { 200: ok('data: {path, replacements, size, dryRun?}'), 400: err(), 404: err(), 409: err('SEARCH_NOT_FOUND / AMBIGUOUS_MATCH'), 415: err('NOT_TEXT_FILE') } } },
+    '/fs/patch': { post: { tags: ['fs'], summary: '应用 unified diff（逐 hunk 上下文校验；不匹配 422 且不落盘）', security: bearer, requestBody: body(obj({ path: { type: 'string' }, diff: { type: 'string' }, dryRun: { type: 'boolean' } }, ['path', 'diff'])), responses: { 200: ok('data: {path, hunks, size, dryRun?}'), 400: err('PARSE_FAILED'), 404: err(), 415: err(), 422: err('PATCH_CONTEXT_MISMATCH') } } },
+    '/fs/append': { post: { tags: ['fs'], summary: '追加写文本（日志场景；createDirs 自动建父目录）', security: bearer, requestBody: body(obj({ path: { type: 'string' }, content: { type: 'string' }, createDirs: { type: 'boolean' }, dryRun: { type: 'boolean' } }, ['path', 'content'])), responses: { 200: ok('data: {path, size, appended, dryRun?}'), 400: err(), 403: err() } } },
+    '/fs/write': { post: { tags: ['fs'], summary: '条件整文件写（ifMatch 传 /fs/stat 的 etag 做乐观并发；不匹配 412 PRECONDITION_FAILED）', security: bearer, requestBody: body(obj({ path: { type: 'string' }, content: { type: 'string' }, ifMatch: { type: 'string', description: '期望的当前 ETag（"hex"）' }, createDirs: { type: 'boolean' } }, ['path', 'content'])), responses: { 200: ok('data: {path, size, sha256, etag}'), 400: err(), 403: err(), 412: err('PRECONDITION_FAILED') } } },
+    '/fs/batch': { post: { tags: ['fs'], summary: '批量 move/copy/delete/upload（≤100 条，逐条结构化 results；单条失败不影响其余）', security: bearer, requestBody: body(obj({ operations: { type: 'array', items: { type: 'object', description: 'move/copy: {op,from,to,overwrite?}；delete: {op,path}；upload: {op,path,content?/contentBase64?,overwrite?,createDirs?,dryRun?}（upload 单条 ≤1MiB、单批总和 ≤10MiB）', properties: { op: { type: 'string', enum: ['move', 'copy', 'delete', 'upload'] }, from: { type: 'string' }, to: { type: 'string' }, path: { type: 'string' }, content: { type: 'string', description: 'upload 文本内容（与 contentBase64 二选一）' }, contentBase64: { type: 'string', description: 'upload Base64 内容（与 content 二选一）' }, overwrite: { type: 'boolean' }, createDirs: { type: 'boolean' }, dryRun: { type: 'boolean' } } } }, dryRun: { type: 'boolean' } }, ['operations'])), responses: { 200: ok('data: {total, succeeded, failed, results}'), 400: err('operations 为空或超 100 条') } } },
+    '/fs/archive': { post: { tags: ['fs'], summary: '服务端打包目录 zip/tar.gz（归档落在目录旁，配合 /fs/download 下载）', security: bearer, requestBody: body(obj({ path: { type: 'string' }, format: { type: 'string', enum: ['zip', 'tar.gz'] }, name: { type: 'string' } }, ['path'])), responses: { 200: ok('data: {path, name, format, size, entries}'), 400: err('format 非法 / 非目录'), 403: err(), 409: err('同名归档已存在') } } },
+    '/fs/head': { get: { tags: ['fs'], summary: '读文件前 N 字节（二进制安全；bytes 缺省 8192 上限 8MiB；X-Range-* 头标注区间）', security: bearer, parameters: [
+      { name: 'path', in: 'query', required: true, schema: { type: 'string' } },
+      { name: 'bytes', in: 'query', required: false, schema: { type: 'integer', minimum: 1 } },
+    ], responses: { 200: { description: 'application/octet-stream' }, 400: err(), 404: err() } } },
+    '/fs/tail': { get: { tags: ['fs'], summary: '读文件后 N 字节（二进制安全；参数与响应同 /fs/head）', security: bearer, parameters: [
+      { name: 'path', in: 'query', required: true, schema: { type: 'string' } },
+      { name: 'bytes', in: 'query', required: false, schema: { type: 'integer', minimum: 1 } },
+    ], responses: { 200: { description: 'application/octet-stream' }, 400: err(), 404: err() } } },
 
     '/sessions/{id}/files': {
       get: { tags: ['files'], summary: '会话工作区目录列表（?path= 相对路径）', security: bearer, parameters: [idParam], responses: { 200: ok() } },

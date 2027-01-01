@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 — 2027-01-01
+
+文件操作 v2 契约扩展（对齐 `dsh-web-service@0.11.0` 参照实现，契约 `web-service-contract` fs-v2 路由族；本套件按能力探测校验，12 项检查全部通过）：
+
+- **新增 `server/routes/fs-ops.mjs`（13 条 fs-v2 端点，与 dsh 参照实现逐项一致）**：`POST /fs/move`、`POST /fs/copy`（递归）、`POST /fs/rename`、`GET /fs/stat`（size/mtime/ctime/type/symlink/sha256/etag）、`GET /fs/tree`（depth/glob/type/since 过滤 + 游标分页）、`POST /fs/edit`（search+replace，仅合法 UTF-8；0 次 409 `SEARCH_NOT_FOUND`、二进制 415 `NOT_TEXT_FILE`）、`POST /fs/patch`（unified diff，上下文不匹配 422 `PATCH_CONTEXT_MISMATCH`）、`POST /fs/append`（追加写）、`POST /fs/write`（If-Match ETag 条件写，412 `PRECONDITION_FAILED`）、`POST /fs/batch`（批量 move/copy/delete，逐文件结构化结果）、`POST /fs/archive`（zip/tar.gz 打包，返回 `/fs/download` 可取的绝对路径句柄）、`GET /fs/head`、`GET /fs/tail`（二进制安全区间读）。
+- **通用约定**：写操作支持 `Idempotency-Key` 头幂等重试（10 分钟 TTL，重放附 `Idempotent-Replayed: true`，不二次落盘）；`dryRun:true` 只校验预览不落盘；`overwrite` / `createDirs` 语义与 dsh 一致；根目录与用户主目录根为保护目标（403）。
+- **`GET /fs/download` 字节区间读**：`?offset=&length=`（200）与 `Range: bytes=a-b / a- / -N`（206 + `Content-Range` + `Accept-Ranges`）；区间越界 416 `RANGE_NOT_SATISFIABLE`。
+- **OpenAPI**：`/openapi.json` 补齐全部 fs-v2 端点声明与 `/fs/download` 的 offset/length 参数、206/416 响应码（契约 3.5 套件同步放宽为「dsh 参数须为子集 + 允许 206/416 扩展」，fs-v2 整族声明须与 routes.json 逐条相等）。
+- **契约包**：`web-service-contract/suites/openapi.check.mjs` 放开 fs-v2 渐进对接约束（已随 `npm run sync` 分发到全部兄弟插件快照；未对接的插件行为不变）。
+- **测试**：新增 `test/unit/fs-ops.test.mjs` 8 用例（纯函数 glob/diff/crc32/zip/tar + 真实 HTTP 端到端：move/copy/rename/stat/tree/edit/patch/append/write/batch/archive/head/tail、区间读、幂等重试与全部错误码）。
+
 ## 0.4.0 — 2026-12-17
 
 接口对齐 `dsh-web-service@0.10.4`（以 zcode-web-service 0.4.0 为定稿参照）：契约一致性套件（`web-service-contract` v0.1.1 快照）**113 项检查全部通过**；`npm test`（无参 `node --test`，单测 + 契约套件）168/168 绿。本轮为「程序化入口抽取 + 共享模块 vendoring + 路由对齐」：

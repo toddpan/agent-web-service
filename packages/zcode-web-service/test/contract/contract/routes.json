@@ -2,7 +2,7 @@
   "meta": {
     "source": "dsh-web-service@0.10.4",
     "sourceRoot": "/Users/tsbj/feyanggit/DHS-test/dsh-web-service/src",
-    "note": "权威基准路由表。class: core=必须同语义实现；degraded=路由必须存在，宿主不支持时返回文档化不支持形状（绝不能 404 Endpoint not found）。路径参数用 dsh 风格 :name；比对时参数名不敏感（:id 与 :sessionId 视为同形）。",
+    "note": "权威基准路由表。class: core=必须同语义实现；degraded=路由必须存在，宿主不支持时返回文档化不支持形状（绝不能 404 Endpoint not found）。路径参数用 dsh 风格 :name；比对时参数名不敏感（:id 与 :sessionId 视为同形）。 class: fs-v2=文件操作 v2 契约扩展（dsh-web-service 0.11.0 参照实现，已定稿契约；兄弟插件按自身节奏对接，routes 套件暂不强制，由 fs-v2 套件按能力探测校验）。",
     "allowedExtra": [
       "GET /healthz",
       "GET /questions",
@@ -288,7 +288,7 @@
       "method": "GET",
       "path": "/fs/download",
       "class": "core",
-      "notes": "0.9.3：OpenAPI 必须声明参数（path!/inline）"
+      "notes": "0.9.3：OpenAPI 必须声明参数（path!/inline）；0.11.0 扩展：?offset=&length= 与 Range 头字节区间读（206/416）"
     },
     {
       "method": "POST",
@@ -619,6 +619,84 @@
       "path": "/onenat-relay/local-token",
       "class": "core",
       "notes": "本机回环同源临时令牌；带 X-Forwarded-For→403"
+    },
+    {
+      "method": "POST",
+      "path": "/fs/move",
+      "class": "fs-v2",
+      "notes": "原子移动/跨目录移动，返回最终路径（dryRun / Idempotency-Key）"
+    },
+    {
+      "method": "POST",
+      "path": "/fs/copy",
+      "class": "fs-v2",
+      "notes": "递归拷贝（同 move 语义）"
+    },
+    {
+      "method": "POST",
+      "path": "/fs/rename",
+      "class": "fs-v2",
+      "notes": "同目录重命名"
+    },
+    {
+      "method": "GET",
+      "path": "/fs/stat",
+      "class": "fs-v2",
+      "notes": "单文件元数据：size/mtime/ctime/type/symlink/sha256/etag"
+    },
+    {
+      "method": "GET",
+      "path": "/fs/tree",
+      "class": "fs-v2",
+      "notes": "递归列目录：depth/glob/type/since 过滤 + 游标分页"
+    },
+    {
+      "method": "POST",
+      "path": "/fs/edit",
+      "class": "fs-v2",
+      "notes": "search+replace 局部修改（UTF-8 文本）"
+    },
+    {
+      "method": "POST",
+      "path": "/fs/patch",
+      "class": "fs-v2",
+      "notes": "应用 unified diff"
+    },
+    {
+      "method": "POST",
+      "path": "/fs/append",
+      "class": "fs-v2",
+      "notes": "追加写（日志场景）"
+    },
+    {
+      "method": "POST",
+      "path": "/fs/write",
+      "class": "fs-v2",
+      "notes": "条件整文件写（If-Match ETag，412 PRECONDITION_FAILED）"
+    },
+    {
+      "method": "POST",
+      "path": "/fs/batch",
+      "class": "fs-v2",
+      "notes": "批量 move/copy/delete，逐文件结构化结果"
+    },
+    {
+      "method": "POST",
+      "path": "/fs/archive",
+      "class": "fs-v2",
+      "notes": "服务端打包目录 zip/tar.gz，返回下载句柄"
+    },
+    {
+      "method": "GET",
+      "path": "/fs/head",
+      "class": "fs-v2",
+      "notes": "读文件前 N 字节（二进制安全）"
+    },
+    {
+      "method": "GET",
+      "path": "/fs/tail",
+      "class": "fs-v2",
+      "notes": "读文件后 N 字节（二进制安全）"
     }
   ]
 }

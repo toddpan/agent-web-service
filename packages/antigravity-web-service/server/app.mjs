@@ -20,6 +20,7 @@ import { registerSessionRoutes } from './routes/sessions.mjs'
 import { registerStreamingRoutes } from './routes/streaming.mjs'
 import { registerModelRoutes } from './routes/models.mjs'
 import { registerFsRoutes } from './routes/fs.mjs'
+import { registerFsOpsRoutes } from './routes/fs-ops.mjs'
 import { registerFileRoutes } from './routes/files.mjs'
 import { registerSkillRoutes } from './routes/skills.mjs'
 import { registerPluginRoutes } from './routes/plugins.mjs'
@@ -221,6 +222,7 @@ export async function createApp({ cfg, dataDir, engine, keyStore, log, deps = {}
   registerStreamingRoutes(router, engine, cfg, ctx)
   registerModelRoutes(router, engine, cfg, ctx)
   registerFsRoutes(router, cfg)
+  registerFsOpsRoutes(router, cfg)
   registerFileRoutes(router, engine, cfg)
   registerSkillRoutes(router, cfg)
   registerPluginRoutes(router, cfg, ctx)

@@ -17,6 +17,7 @@ import { registerModelNodeBridgeRoutes } from './model-config-node.js';
 import { registerStreamingRoutes } from './streaming.js';
 import { registerFileRoutes } from './files.js';
 import { registerFsRoutes } from './fs.js';
+import { registerFsOpsRoutes } from './fs-ops.js';
 import { registerSkillRoutes } from './skills.js';
 import { registerPluginRoutes } from './plugins.js';
 import { registerUserQuestionBridge } from './user-questions.js';
@@ -139,6 +140,7 @@ export async function apply(ctx, config) {
     registerStreamingRoutes(ctx, router);
     registerFileRoutes(ctx, router, config);
     registerFsRoutes(router, config);
+    registerFsOpsRoutes(router, config);
     registerSkillRoutes(ctx, router, config);
     registerPluginRoutes(router);
     registerUserQuestionBridge(ctx, router);
